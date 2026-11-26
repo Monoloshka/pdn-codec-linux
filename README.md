@@ -78,3 +78,9 @@ Security: all sizes and indices are validated, with limits (up to 65,535 px per 
 ## Sources
 
 The format and blending formulas were analyzed using: `pypdn/reader.py` (MIT), `Kaint/Pdn.cpp`, `Pane/PdnFormat.cpp`, `paintnotnet/mod.rs`, PaintCraft test fixtures, and the MS-NRBF specification. The test files in `tests/data` were taken from pypdn (license in `tests/data/LICENSE-pypdn.txt`).
+
+## Issues detected
+
+Unable to set a .pdn image as desktop background in Linux Mint.
+
+Unable to save .pdn image rotation in Xviewer
