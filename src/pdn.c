@@ -1,0 +1,1109 @@
+/*
+ * pdn.c - декодер Paint.NET (.pdn). Только C99 + zlib.
+ *
+ * Как это работает:
+ *   1. Читаем заголовок PDN3 и находим начало потока BinaryFormatter (MS-NRBF).
+ *   2. Разбираем ВЕСЬ граф объектов обобщённым парсером NRBF (классы, массивы, строки,
+ *      ссылки). Типы не загружаются и код не исполняется - это просто чтение данных.
+ *   3. Из графа берём Document -> LayerList -> BitmapLayer -> Surface -> MemoryBlock.
+ *   4. Данные MemoryBlock с флагом deferred лежат сразу после MessageEnd, в порядке
+ *      появления блоков в потоке: байт формата (0 = gzip, 1 = без сжатия), размер куска
+ *      (uint32 BE), затем куски: номер (BE), размер (BE), данные.
+ *   5. Слои сводятся снизу вверх обобщённой формулой Paint.NET
+ *         G = (a - ab)A + (b - ab)B + ab*F(A,B)
+ *      где F - функция режима наложения (Multiply, Screen, Overlay ...).
+ *
+ * Формат разобран по вашим материалам: pypdn (reader.py), Kaint/Pdn.cpp, Pane/PdnFormat.cpp,
+ * paintnotnet/mod.rs и описанию MS-NRBF.
+ *
+ * SPDX-License-Identifier: MIT
+ */
+#include "pdn.h"
+
+#include <math.h>
+#include <setjmp.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <zlib.h>
+
+/* ---------- лимиты ---------- */
+#define MAX_SIDE        65535u
+#define MAX_PIXELS      ((uint64_t)1 << 28)   /* 268 Мпикс на слой */
+#define MAX_DEPTH       200
+#define MAX_OBJECTS     (1u << 22)
+#define MAX_ELEMS_TOTAL ((uint64_t)1 << 24)
+#define MAX_LAYERS      4096
+
+/* ---------- значения и объекты NRBF ---------- */
+typedef enum { V_NULL, V_BOOL, V_INT, V_DBL, V_STR, V_REF, V_OBJ } VType;
+
+struct Obj;
+typedef struct {
+    uint8_t t;
+    union {
+        int64_t     i;
+        double      d;
+        const char *s;
+        int32_t     id;     /* V_REF */
+        struct Obj *o;      /* V_OBJ */
+    } u;
+} Value;
+
+typedef struct {
+    char     *name;
+    uint32_t  n;
+    char    **names;
+    uint8_t  *btype;   /* BinaryTypeEnumeration для каждого члена */
+    uint8_t  *extra;   /* примитивный тип для btype 0 и 7 */
+} ClassInfo;
+
+enum { K_CLASS, K_STRING, K_ARRAY, K_BYTES };
+
+typedef struct Obj {
+    int32_t    id;
+    uint8_t    kind;
+    ClassInfo *ci;      /* K_CLASS */
+    Value     *vals;    /* члены класса или элементы массива */
+    uint32_t   nvals;
+    char      *str;     /* K_STRING */
+    uint8_t   *bytes;   /* K_BYTES */
+    size_t     nbytes;
+    int        owner;   /* для MemoryBlock: индекс слоя, которому он принадлежит */
+} Obj;
+
+/* ---------- простая хеш-таблица int32 -> void* ---------- */
+typedef struct {
+    int32_t *keys;
+    void   **vals;
+    uint8_t *used;
+    size_t   cap, n;
+} IntMap;
+
+/* ---------- состояние разбора ---------- */
+typedef struct {
+    const uint8_t *d;
+    size_t         n, pos;
+
+    jmp_buf        jb;
+    PdnStatus      status;
+    char           msg[160];
+
+    void         **allocs;          /* всё, что нужно освободить */
+    size_t         nallocs, capallocs;
+
+    IntMap         objs, classes;
+    Obj          **blocks;          /* MemoryBlock в порядке появления */
+    size_t         nblocks, capblocks;
+
+    int32_t        root;
+    int            ended;
+    int64_t        null_run;
+    int            depth;
+    uint64_t       elems_total;
+    uint32_t       nobjs;
+} P;
+
+#if defined(__GNUC__)
+__attribute__((noreturn, format(printf, 3, 4)))
+#endif
+static void fail(P *p, PdnStatus st, const char *fmt, ...)
+{
+    va_list ap;
+    p->status = st;
+    va_start(ap, fmt);
+    vsnprintf(p->msg, sizeof p->msg, fmt, ap);
+    va_end(ap);
+    longjmp(p->jb, 1);
+}
+
+static void *track(P *p, void *ptr)
+{
+    if (!ptr) fail(p, PDN_ERR_MEMORY, "недостаточно памяти");
+    if (p->nallocs == p->capallocs) {
+        size_t nc = p->capallocs ? p->capallocs * 2 : 256;
+        void **na = realloc(p->allocs, nc * sizeof *na);
+        if (!na) { free(ptr); fail(p, PDN_ERR_MEMORY, "недостаточно памяти"); }
+        p->allocs = na;
+        p->capallocs = nc;
+    }
+    p->allocs[p->nallocs++] = ptr;
+    return ptr;
+}
+
+static void *pzalloc(P *p, size_t n)
+{
+    return track(p, calloc(1, n ? n : 1));
+}
+
+/* ---------- IntMap ---------- */
+static void map_put(P *p, IntMap *m, int32_t key, void *val);
+
+static void map_grow(P *p, IntMap *m)
+{
+    IntMap nm = {0};
+    nm.cap = m->cap ? m->cap * 2 : 1024;
+    nm.keys = calloc(nm.cap, sizeof *nm.keys);
+    nm.vals = calloc(nm.cap, sizeof *nm.vals);
+    nm.used = calloc(nm.cap, 1);
+    if (!nm.keys || !nm.vals || !nm.used) {
+        free(nm.keys); free(nm.vals); free(nm.used);
+        fail(p, PDN_ERR_MEMORY, "недостаточно памяти");
+    }
+    for (size_t i = 0; i < m->cap; i++)
+        if (m->used[i]) map_put(p, &nm, m->keys[i], m->vals[i]);
+    free(m->keys); free(m->vals); free(m->used);
+    *m = nm;
+}
+
+static size_t hash32(int32_t k, size_t cap)
+{
+    uint32_t x = (uint32_t)k * 2654435761u;
+    return (x >> 7) & (cap - 1);
+}
+
+static void map_put(P *p, IntMap *m, int32_t key, void *val)
+{
+    if (!m->cap || (m->n + 1) * 2 > m->cap) map_grow(p, m);
+    size_t i = hash32(key, m->cap);
+    while (m->used[i] && m->keys[i] != key) i = (i + 1) & (m->cap - 1);
+    if (!m->used[i]) { m->used[i] = 1; m->n++; }
+    m->keys[i] = key;
+    m->vals[i] = val;
+}
+
+static void *map_get(const IntMap *m, int32_t key)
+{
+    if (!m->cap) return NULL;
+    size_t i = hash32(key, m->cap);
+    while (m->used[i]) {
+        if (m->keys[i] == key) return m->vals[i];
+        i = (i + 1) & (m->cap - 1);
+    }
+    return NULL;
+}
+
+static void map_free(IntMap *m)
+{
+    free(m->keys); free(m->vals); free(m->used);
+    memset(m, 0, sizeof *m);
+}
+
+/* ---------- чтение байтов ---------- */
+static void need(P *p, size_t n)
+{
+    if (p->pos > p->n || n > p->n - p->pos)
+        fail(p, PDN_ERR_TRUNCATED, "файл обрезан (поток NRBF)");
+}
+
+static uint8_t rd_u8(P *p) { need(p, 1); return p->d[p->pos++]; }
+
+static uint32_t rd_u32(P *p)
+{
+    need(p, 4);
+    const uint8_t *b = p->d + p->pos;
+    p->pos += 4;
+    return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
+}
+static int32_t rd_i32(P *p) { return (int32_t)rd_u32(p); }
+
+static uint64_t rd_u64(P *p)
+{
+    uint64_t lo = rd_u32(p);
+    uint64_t hi = rd_u32(p);
+    return lo | (hi << 32);
+}
+
+static uint16_t rd_u16(P *p)
+{
+    need(p, 2);
+    const uint8_t *b = p->d + p->pos;
+    p->pos += 2;
+    return (uint16_t)(b[0] | (b[1] << 8));
+}
+
+/* LengthPrefixedString: длина в 7-битном формате + UTF-8 */
+static const char *rd_string(P *p)
+{
+    uint32_t len = 0;
+    for (int shift = 0; shift < 35; shift += 7) {
+        uint8_t b = rd_u8(p);
+        len |= (uint32_t)(b & 0x7f) << shift;
+        if (!(b & 0x80)) goto done;
+    }
+    fail(p, PDN_ERR_CORRUPT, "некорректная длина строки");
+done:
+    need(p, len);
+    char *s = track(p, malloc((size_t)len + 1));
+    memcpy(s, p->d + p->pos, len);
+    s[len] = 0;
+    p->pos += len;
+    return s;
+}
+
+/* ---------- примитивы ---------- */
+static Value prim(P *p, int type)
+{
+    Value v = {V_NULL, {0}};
+    switch (type) {
+    case 1:  v.t = V_BOOL; v.u.i = rd_u8(p) != 0; break;
+    case 2:  v.t = V_INT;  v.u.i = rd_u8(p); break;
+    case 3: {                                   /* Char: один символ UTF-8 */
+        uint8_t b = rd_u8(p);
+        int extra = b >= 0xf0 ? 3 : b >= 0xe0 ? 2 : b >= 0xc0 ? 1 : 0;
+        need(p, (size_t)extra);
+        p->pos += (size_t)extra;
+        v.t = V_INT; v.u.i = b;
+        break;
+    }
+    case 5:  v.t = V_STR; v.u.s = rd_string(p); break;          /* Decimal */
+    case 6: {
+        uint64_t u = rd_u64(p);
+        double dd; memcpy(&dd, &u, 8);
+        v.t = V_DBL; v.u.d = dd; break;
+    }
+    case 7:  v.t = V_INT; v.u.i = (int16_t)rd_u16(p); break;
+    case 8:  v.t = V_INT; v.u.i = rd_i32(p); break;
+    case 9:  v.t = V_INT; v.u.i = (int64_t)rd_u64(p); break;
+    case 10: v.t = V_INT; v.u.i = (int8_t)rd_u8(p); break;
+    case 11: {
+        uint32_t u = rd_u32(p);
+        float f; memcpy(&f, &u, 4);
+        v.t = V_DBL; v.u.d = f; break;
+    }
+    case 12:
+    case 13: v.t = V_INT; v.u.i = (int64_t)rd_u64(p); break;   /* TimeSpan, DateTime */
+    case 14: v.t = V_INT; v.u.i = rd_u16(p); break;
+    case 15: v.t = V_INT; v.u.i = rd_u32(p); break;
+    case 16: v.t = V_INT; v.u.i = (int64_t)rd_u64(p); break;
+    case 17: break;                                              /* Null */
+    case 18: v.t = V_STR; v.u.s = rd_string(p); break;
+    default: fail(p, PDN_ERR_UNSUPPORTED, "неизвестный примитивный тип NRBF (%d)", type);
+    }
+    return v;
+}
+
+/* ---------- объекты ---------- */
+static Obj *new_obj(P *p, int32_t id, uint8_t kind)
+{
+    if (++p->nobjs > MAX_OBJECTS) fail(p, PDN_ERR_TOO_BIG, "слишком много объектов в файле");
+    Obj *o = pzalloc(p, sizeof *o);
+    o->id = id;
+    o->kind = kind;
+    o->owner = -1;
+    map_put(p, &p->objs, id, o);
+    return o;
+}
+
+static Value vobj(Obj *o) { Value v; v.t = V_OBJ; v.u.o = o; return v; }
+
+static Value rec(P *p);
+
+static void member_types(P *p, ClassInfo *ci)
+{
+    ci->btype = pzalloc(p, ci->n);
+    ci->extra = pzalloc(p, ci->n);
+    for (uint32_t i = 0; i < ci->n; i++) ci->btype[i] = rd_u8(p);
+    for (uint32_t i = 0; i < ci->n; i++) {
+        switch (ci->btype[i]) {
+        case 0: case 7: ci->extra[i] = rd_u8(p); break;
+        case 3: (void)rd_string(p); break;
+        case 4: (void)rd_string(p); (void)rd_i32(p); break;
+        default: break;
+        }
+    }
+}
+
+static size_t name_len(const char *s) { return strlen(s); }
+
+static int ends_with(const char *s, const char *suf)
+{
+    size_t a = name_len(s), b = name_len(suf);
+    return a >= b && memcmp(s + a - b, suf, b) == 0;
+}
+
+static Obj *make_instance(P *p, int32_t id, ClassInfo *ci)
+{
+    Obj *o = new_obj(p, id, K_CLASS);
+    o->ci = ci;
+    o->nvals = ci->n;
+    o->vals = pzalloc(p, (size_t)ci->n * sizeof(Value));
+    if (ends_with(ci->name, "MemoryBlock")) {
+        if (p->nblocks == p->capblocks) {
+            size_t nc = p->capblocks ? p->capblocks * 2 : 16;
+            Obj **nb = realloc(p->blocks, nc * sizeof *nb);
+            if (!nb) fail(p, PDN_ERR_MEMORY, "недостаточно памяти");
+            p->blocks = nb;
+            p->capblocks = nc;
+        }
+        p->blocks[p->nblocks++] = o;
+    }
+    for (uint32_t i = 0; i < ci->n; i++) {
+        if (ci->btype[i] == 0) o->vals[i] = prim(p, ci->extra[i]);
+        else                   o->vals[i] = rec(p);
+    }
+    return o;
+}
+
+/* элементы массива объектов с учётом серий null (записи 13 и 14) */
+static void read_elems(P *p, Obj *o, uint64_t count)
+{
+    p->elems_total += count;
+    if (count > MAX_ELEMS_TOTAL || p->elems_total > MAX_ELEMS_TOTAL)
+        fail(p, PDN_ERR_TOO_BIG, "слишком большой массив");
+    o->nvals = (uint32_t)count;
+    o->vals = pzalloc(p, (size_t)count * sizeof(Value));
+    uint64_t i = 0;
+    while (i < count) {
+        p->null_run = 0;
+        Value v = rec(p);
+        if (p->ended) fail(p, PDN_ERR_CORRUPT, "MessageEnd внутри массива");
+        if (p->null_run > 0) {
+            uint64_t k = (uint64_t)p->null_run;
+            i += k > count - i ? count - i : k;
+            p->null_run = 0;
+        } else {
+            o->vals[i++] = v;
+        }
+    }
+}
+
+static Value rec(P *p)
+{
+    if (++p->depth > MAX_DEPTH) fail(p, PDN_ERR_CORRUPT, "слишком глубокая вложенность");
+    Value v = {V_NULL, {0}};
+    uint8_t t = rd_u8(p);
+    switch (t) {
+    case 0:                                  /* SerializedStreamHeader */
+        p->root = rd_i32(p);
+        (void)rd_i32(p); (void)rd_i32(p); (void)rd_i32(p);
+        break;
+    case 1: {                                /* ClassWithId */
+        int32_t id = rd_i32(p);
+        int32_t meta = rd_i32(p);
+        ClassInfo *ci = map_get(&p->classes, meta);
+        if (!ci) fail(p, PDN_ERR_CORRUPT, "ссылка на неизвестный класс");
+        map_put(p, &p->classes, id, ci);
+        v = vobj(make_instance(p, id, ci));
+        break;
+    }
+    case 4:
+    case 5: {                                /* (System)ClassWithMembersAndTypes */
+        int32_t id = rd_i32(p);
+        ClassInfo *ci = pzalloc(p, sizeof *ci);
+        ci->name = (char *)rd_string(p);
+        int32_t cnt = rd_i32(p);
+        if (cnt < 0 || cnt > 4096) fail(p, PDN_ERR_CORRUPT, "некорректное число членов класса");
+        ci->n = (uint32_t)cnt;
+        ci->names = pzalloc(p, (size_t)cnt * sizeof(char *));
+        for (int32_t i = 0; i < cnt; i++) ci->names[i] = (char *)rd_string(p);
+        member_types(p, ci);
+        if (t == 5) (void)rd_i32(p);         /* LibraryId */
+        map_put(p, &p->classes, id, ci);
+        v = vobj(make_instance(p, id, ci));
+        break;
+    }
+    case 2: case 3:
+        fail(p, PDN_ERR_UNSUPPORTED, "записи классов без типов (2/3) не поддерживаются");
+        break;
+    case 6: {                                /* BinaryObjectString */
+        int32_t id = rd_i32(p);
+        const char *s = rd_string(p);
+        Obj *o = new_obj(p, id, K_STRING);
+        o->str = (char *)s;
+        v = vobj(o);
+        break;
+    }
+    case 7: {                                /* BinaryArray */
+        int32_t id = rd_i32(p);
+        uint8_t atype = rd_u8(p);
+        int32_t rank = rd_i32(p);
+        if (rank < 1 || rank > 32) fail(p, PDN_ERR_CORRUPT, "некорректный ранг массива");
+        uint64_t count = 1;
+        for (int32_t i = 0; i < rank; i++) {
+            int32_t len = rd_i32(p);
+            if (len < 0) fail(p, PDN_ERR_CORRUPT, "отрицательная длина массива");
+            count *= (uint64_t)len;
+            if (count > MAX_ELEMS_TOTAL) fail(p, PDN_ERR_TOO_BIG, "слишком большой массив");
+        }
+        if (atype >= 3 && atype <= 5)
+            for (int32_t i = 0; i < rank; i++) (void)rd_i32(p);
+        uint8_t bt = rd_u8(p);
+        uint8_t pt = 0;
+        if (bt == 0 || bt == 7) pt = rd_u8(p);
+        else if (bt == 3) (void)rd_string(p);
+        else if (bt == 4) { (void)rd_string(p); (void)rd_i32(p); }
+        Obj *o = new_obj(p, id, K_ARRAY);
+        if (bt == 0) {
+            p->elems_total += count;
+            if (p->elems_total > MAX_ELEMS_TOTAL) fail(p, PDN_ERR_TOO_BIG, "слишком большой массив");
+            if (count > p->n - p->pos) fail(p, PDN_ERR_TRUNCATED, "файл обрезан (массив)");
+            for (uint64_t i = 0; i < count; i++) (void)prim(p, pt);
+        } else {
+            read_elems(p, o, count);
+        }
+        v = vobj(o);
+        break;
+    }
+    case 8: {                                /* MemberPrimitiveTyped */
+        uint8_t pt = rd_u8(p);
+        v = prim(p, pt);
+        break;
+    }
+    case 9:                                  /* MemberReference */
+        v.t = V_REF;
+        v.u.id = rd_i32(p);
+        break;
+    case 10: break;                          /* ObjectNull */
+    case 11: p->ended = 1; break;            /* MessageEnd */
+    case 12:                                 /* BinaryLibrary: дальше идёт сама запись */
+        (void)rd_i32(p);
+        (void)rd_string(p);
+        p->depth--;
+        return rec(p);
+    case 13: p->null_run = rd_u8(p); break;  /* ObjectNullMultiple256 */
+    case 14: p->null_run = rd_i32(p); break; /* ObjectNullMultiple */
+    case 15: {                               /* ArraySinglePrimitive */
+        int32_t id = rd_i32(p);
+        int32_t len = rd_i32(p);
+        uint8_t pt = rd_u8(p);
+        if (len < 0) fail(p, PDN_ERR_CORRUPT, "отрицательная длина массива");
+        Obj *o = new_obj(p, id, K_BYTES);
+        if (pt == 2) {
+            need(p, (size_t)len);
+            o->bytes = pzalloc(p, (size_t)len);
+            memcpy(o->bytes, p->d + p->pos, (size_t)len);
+            o->nbytes = (size_t)len;
+            p->pos += (size_t)len;
+        } else {
+            if ((uint64_t)len > p->n - p->pos) fail(p, PDN_ERR_TRUNCATED, "файл обрезан (массив)");
+            for (int32_t i = 0; i < len; i++) (void)prim(p, pt);
+        }
+        v = vobj(o);
+        break;
+    }
+    case 16:                                 /* ArraySingleObject */
+    case 17: {                               /* ArraySingleString */
+        int32_t id = rd_i32(p);
+        int32_t len = rd_i32(p);
+        if (len < 0) fail(p, PDN_ERR_CORRUPT, "отрицательная длина массива");
+        Obj *o = new_obj(p, id, K_ARRAY);
+        read_elems(p, o, (uint64_t)len);
+        v = vobj(o);
+        break;
+    }
+    default:
+        fail(p, PDN_ERR_UNSUPPORTED, "неизвестная запись NRBF (%u)", t);
+    }
+    p->depth--;
+    return v;
+}
+
+/* ---------- доступ к графу ---------- */
+static Obj *deref(const P *p, Value v)
+{
+    if (v.t == V_OBJ) return v.u.o;
+    if (v.t == V_REF) return map_get(&p->objs, v.u.id);
+    return NULL;
+}
+
+/* Найти член по имени: точное совпадение, затем "Что-то+имя" (поля базовых классов). */
+static const Value *member(const Obj *o, const char *name)
+{
+    if (!o || o->kind != K_CLASS) return NULL;
+    for (uint32_t i = 0; i < o->ci->n; i++)
+        if (strcmp(o->ci->names[i], name) == 0) return &o->vals[i];
+    size_t nl = strlen(name);
+    for (uint32_t i = 0; i < o->ci->n; i++) {
+        const char *s = o->ci->names[i];
+        size_t sl = strlen(s);
+        if (sl > nl + 1 && s[sl - nl - 1] == '+' && strcmp(s + sl - nl, name) == 0)
+            return &o->vals[i];
+    }
+    return NULL;
+}
+
+static const Value *member_exact(const Obj *o, const char *name)
+{
+    if (!o || o->kind != K_CLASS) return NULL;
+    for (uint32_t i = 0; i < o->ci->n; i++)
+        if (strcmp(o->ci->names[i], name) == 0) return &o->vals[i];
+    return NULL;
+}
+
+static int64_t as_int(const Value *v, int64_t def)
+{
+    if (!v) return def;
+    if (v->t == V_INT || v->t == V_BOOL) return v->u.i;
+    if (v->t == V_DBL) return (int64_t)v->u.d;
+    return def;
+}
+
+/* ---------- режимы наложения Paint.NET ---------- */
+enum {
+    BM_NORMAL, BM_MULTIPLY, BM_ADDITIVE, BM_COLORBURN, BM_COLORDODGE, BM_REFLECT, BM_GLOW,
+    BM_OVERLAY, BM_DIFFERENCE, BM_NEGATION, BM_LIGHTEN, BM_DARKEN, BM_SCREEN, BM_XOR, BM_COUNT
+};
+
+static int blend_from_class_name(const char *cls)
+{
+    static const char *const names[BM_COUNT] = {
+        "Normal", "Multiply", "Additive", "ColorBurn", "ColorDodge", "Reflect", "Glow",
+        "Overlay", "Difference", "Negation", "Lighten", "Darken", "Screen", "Xor"
+    };
+    if (!cls) return BM_NORMAL;
+    const char *s = cls;
+    for (const char *q = cls; *q; q++)
+        if (*q == '+' || *q == '.') s = q + 1;
+    size_t l = strlen(s);
+    if (l < 8 || strcmp(s + l - 7, "BlendOp") != 0) return BM_NORMAL;
+    l -= 7;
+    for (int i = 0; i < BM_COUNT; i++)
+        if (strlen(names[i]) == l && strncmp(s, names[i], l) == 0) return i;
+    return BM_NORMAL;
+}
+
+static inline float fclamp01(float x) { return x < 0.f ? 0.f : (x > 1.f ? 1.f : x); }
+
+static inline float blend_fn(int mode, float A, float B)
+{
+    switch (mode) {
+    case BM_MULTIPLY:   return A * B;
+    case BM_ADDITIVE:   return fclamp01(A + B);
+    case BM_COLORBURN:  return B != 0.f ? fclamp01(1.f - (1.f - A) / B) : 0.f;
+    case BM_COLORDODGE: return B != 1.f ? fclamp01(A / (1.f - B)) : 1.f;
+    case BM_REFLECT:    return B != 1.f ? fclamp01((A * A) / (1.f - B)) : 1.f;
+    case BM_GLOW:       return A != 1.f ? fclamp01((B * B) / (1.f - A)) : 1.f;
+    case BM_OVERLAY:    return A < 0.5f ? 2.f * A * B : 1.f - 2.f * (1.f - A) * (1.f - B);
+    case BM_DIFFERENCE: return fabsf(A - B);
+    case BM_NEGATION:   return 1.f - fabsf(1.f - A - B);
+    case BM_LIGHTEN:    return A > B ? A : B;
+    case BM_DARKEN:     return A < B ? A : B;
+    case BM_SCREEN:     return A + B - A * B;
+    case BM_XOR:        return (float)((int)(A * 255.f + 0.5f) ^ (int)(B * 255.f + 0.5f)) / 255.f;
+    default:            return B;
+    }
+}
+
+/* Свести слой (BGRA или BGR, с учётом stride) на аккумулятор RGBA. */
+static void composite(uint8_t *acc, uint32_t W, uint32_t H,
+                      const uint8_t *src, size_t stride, int bpp, uint32_t lw, uint32_t lh,
+                      int opacity, int mode)
+{
+    uint32_t w = lw < W ? lw : W, h = lh < H ? lh : H;
+    for (uint32_t y = 0; y < h; y++) {
+        const uint8_t *s = src + (size_t)y * stride;
+        uint8_t *d = acc + (size_t)y * W * 4;
+        for (uint32_t x = 0; x < w; x++, s += bpp, d += 4) {
+            int sa = bpp == 4 ? s[3] : 255;
+            if (opacity != 255) sa = (sa * opacity + 127) / 255;
+            if (sa == 0) continue;
+            uint8_t sr = s[2], sg = s[1], sb = s[0];
+            int da = d[3];
+
+            if (mode == BM_NORMAL) {
+                if (sa == 255 || da == 0) { d[0] = sr; d[1] = sg; d[2] = sb; d[3] = (uint8_t)sa; continue; }
+            } else if (da == 0) {            /* на пустом месте любой режим даёт цвет слоя */
+                d[0] = sr; d[1] = sg; d[2] = sb; d[3] = (uint8_t)sa; continue;
+            }
+
+            float a = da / 255.f, b = sa / 255.f;
+            float x_ = a * b;                /* ab */
+            float y_ = a - x_;               /* a - ab */
+            float z_ = b - x_;               /* b - ab */
+            float ta = y_ + b;               /* итоговая альфа */
+            float inv = 1.f / ta;
+            const uint8_t dc[3] = { d[0], d[1], d[2] };
+            const uint8_t sc[3] = { sr, sg, sb };
+            for (int c = 0; c < 3; c++) {
+                float A = dc[c] / 255.f, B = sc[c] / 255.f;
+                float F = mode == BM_NORMAL ? B : blend_fn(mode, A, B);
+                float v = (A * y_ + B * z_ + F * x_) * inv;
+                int iv = (int)(v * 255.f + 0.5f);
+                d[c] = (uint8_t)(iv < 0 ? 0 : iv > 255 ? 255 : iv);
+            }
+            int ia = (int)(ta * 255.f + 0.5f);
+            d[3] = (uint8_t)(ia > 255 ? 255 : ia);
+        }
+    }
+}
+
+/* ---------- отложенные данные пикселей ---------- */
+typedef struct {
+    const uint8_t *d;
+    size_t         n, pos;
+} Tail;
+
+static int t_u32be(Tail *t, uint32_t *out)
+{
+    if (t->pos > t->n || t->n - t->pos < 4) return 0;
+    const uint8_t *b = t->d + t->pos;
+    *out = ((uint32_t)b[0] << 24) | ((uint32_t)b[1] << 16) | ((uint32_t)b[2] << 8) | b[3];
+    t->pos += 4;
+    return 1;
+}
+
+/* Прочитать заголовок отложенного блока. Если dst == NULL - просто пропустить его. */
+static PdnStatus read_deferred(Tail *t, uint64_t length, uint8_t *dst, char *err, size_t errlen)
+{
+#define BAD(st, ...) do { snprintf(err, errlen, __VA_ARGS__); return (st); } while (0)
+    if (t->pos >= t->n) BAD(PDN_ERR_TRUNCATED, "не хватает данных пикселей");
+    uint8_t format = t->d[t->pos++];
+    uint32_t chunk;
+    if (!t_u32be(t, &chunk)) BAD(PDN_ERR_TRUNCATED, "не хватает данных пикселей");
+    if (format > 1 || chunk == 0) BAD(PDN_ERR_UNSUPPORTED, "неизвестный формат блока пикселей (%u)", format);
+    uint64_t count = (length + chunk - 1) / chunk;
+    if (count > 0xffffffffu || count > (uint64_t)(t->n - t->pos) / 8)
+        BAD(PDN_ERR_TRUNCATED, "не хватает данных пикселей");
+
+    uint8_t *seen = NULL;
+    if (dst) {
+        seen = calloc((size_t)count, 1);
+        if (!seen) BAD(PDN_ERR_MEMORY, "недостаточно памяти");
+    }
+    PdnStatus st = PDN_OK;
+    for (uint64_t i = 0; i < count && st == PDN_OK; i++) {
+        uint32_t num, size;
+        if (!t_u32be(t, &num) || !t_u32be(t, &size)) {
+            snprintf(err, errlen, "не хватает данных пикселей"); st = PDN_ERR_TRUNCATED; break;
+        }
+        if (size > t->n - t->pos) {
+            snprintf(err, errlen, "файл обрезан внутри блока пикселей"); st = PDN_ERR_TRUNCATED; break;
+        }
+        const uint8_t *src = t->d + t->pos;
+        t->pos += size;
+        if (!dst) continue;
+        if (num >= count || seen[num]) {
+            snprintf(err, errlen, "неверный номер куска пикселей"); st = PDN_ERR_CORRUPT; break;
+        }
+        seen[num] = 1;
+        uint64_t off = (uint64_t)num * chunk;
+        uint64_t want = length - off < chunk ? length - off : chunk;
+        if (format == 1) {
+            if (size < want) { snprintf(err, errlen, "кусок пикселей короче ожидаемого"); st = PDN_ERR_CORRUPT; break; }
+            memcpy(dst + off, src, (size_t)want);
+        } else {
+            z_stream zs;
+            memset(&zs, 0, sizeof zs);
+            if (inflateInit2(&zs, 16 + MAX_WBITS) != Z_OK) {
+                snprintf(err, errlen, "ошибка zlib"); st = PDN_ERR_MEMORY; break;
+            }
+            zs.next_in = (Bytef *)(uintptr_t)src;
+            zs.avail_in = size;
+            zs.next_out = dst + off;
+            zs.avail_out = (uInt)want;
+            int rc = inflate(&zs, Z_FINISH);
+            uLong got = zs.total_out;
+            inflateEnd(&zs);
+            if ((rc != Z_STREAM_END && rc != Z_BUF_ERROR) || got != want) {
+                snprintf(err, errlen, "не удалось распаковать кусок пикселей"); st = PDN_ERR_CORRUPT; break;
+            }
+        }
+    }
+    free(seen);
+    return st;
+#undef BAD
+}
+
+/* ---------- gzip всего потока (старый вариант формата: 1f 8b после заголовка) ---------- */
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+static uint8_t *gunzip_all(const uint8_t *src, size_t n, size_t *out_len)
+{
+    z_stream zs;
+    memset(&zs, 0, sizeof zs);
+    if (inflateInit2(&zs, 16 + MAX_WBITS) != Z_OK) return NULL;
+    size_t cap = n * 4 + 4096, len = 0;
+    uint8_t *buf = malloc(cap);
+    if (!buf) { inflateEnd(&zs); return NULL; }
+    zs.next_in = (Bytef *)(uintptr_t)src;
+    zs.avail_in = (uInt)n;
+    int rc;
+    do {
+        if (len == cap) {
+            if (cap > ((size_t)1 << 31)) { free(buf); inflateEnd(&zs); return NULL; }
+            cap *= 2;
+            uint8_t *nb = realloc(buf, cap);
+            if (!nb) { free(buf); inflateEnd(&zs); return NULL; }
+            buf = nb;
+        }
+        zs.next_out = buf + len;
+        zs.avail_out = (uInt)(cap - len);
+        rc = inflate(&zs, Z_NO_FLUSH);
+        len = cap - zs.avail_out;
+        if (rc == Z_BUF_ERROR && zs.avail_in == 0) break;
+    } while (rc == Z_OK);
+    inflateEnd(&zs);
+    if (rc != Z_STREAM_END) { free(buf); return NULL; }
+    *out_len = len;
+    return buf;
+}
+
+/* ---------- публичный API ---------- */
+int pdn_is_pdn(const uint8_t *data, size_t size)
+{
+    return size >= 4 && memcmp(data, "PDN3", 4) == 0;
+}
+
+const char *pdn_status_string(PdnStatus s)
+{
+    switch (s) {
+    case PDN_OK:              return "ok";
+    case PDN_ERR_NOT_PDN:     return "не файл Paint.NET";
+    case PDN_ERR_TRUNCATED:   return "файл обрезан";
+    case PDN_ERR_CORRUPT:     return "файл повреждён";
+    case PDN_ERR_UNSUPPORTED: return "неподдерживаемая структура файла";
+    case PDN_ERR_TOO_BIG:     return "изображение слишком большое";
+    case PDN_ERR_MEMORY:      return "не хватило памяти";
+    }
+    return "ошибка";
+}
+
+void pdn_image_free(PdnImage *img)
+{
+    if (!img) return;
+    free(img->rgba);
+    memset(img, 0, sizeof *img);
+}
+
+/* Смещение начала XML и конец заголовка. */
+static PdnStatus header_span(const uint8_t *d, size_t n, size_t *xml_off, size_t *xml_len)
+{
+    if (!pdn_is_pdn(d, n)) return PDN_ERR_NOT_PDN;
+    if (n < 7) return PDN_ERR_TRUNCATED;
+    size_t len = (size_t)d[4] | ((size_t)d[5] << 8) | ((size_t)d[6] << 16);
+    if (len > n - 7) return PDN_ERR_TRUNCATED;
+    *xml_off = 7;
+    *xml_len = len;
+    return PDN_OK;
+}
+
+/* Найти значение атрибута name="..." в XML (простой поиск, без полноценного парсера). */
+static const char *xml_attr(const char *xml, size_t len, const char *name, size_t *vlen)
+{
+    size_t nl = strlen(name);
+    for (size_t i = 0; i + nl + 2 < len; i++) {
+        if ((i == 0 || xml[i - 1] == ' ' || xml[i - 1] == '<' || xml[i - 1] == '\t' || xml[i - 1] == '\n') &&
+            memcmp(xml + i, name, nl) == 0 && xml[i + nl] == '=' && xml[i + nl + 1] == '"') {
+            const char *v = xml + i + nl + 2;
+            size_t k = 0;
+            while (i + nl + 2 + k < len && v[k] != '"') k++;
+            *vlen = k;
+            return v;
+        }
+    }
+    return NULL;
+}
+
+PdnStatus pdn_header_info(const uint8_t *data, size_t size,
+                          uint32_t *width, uint32_t *height, int *layers)
+{
+    size_t off, len;
+    PdnStatus st = header_span(data, size, &off, &len);
+    if (st != PDN_OK) return st;
+    const char *xml = (const char *)data + off;
+    size_t vl;
+    const char *v;
+    if (width  && (v = xml_attr(xml, len, "width",  &vl))) *width  = (uint32_t)strtoul(v, NULL, 10);
+    if (height && (v = xml_attr(xml, len, "height", &vl))) *height = (uint32_t)strtoul(v, NULL, 10);
+    if (layers && (v = xml_attr(xml, len, "layers", &vl))) *layers = (int)strtol(v, NULL, 10);
+    return PDN_OK;
+}
+
+static int b64val(int c)
+{
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    if (c == '+') return 62;
+    if (c == '/') return 63;
+    return -1;
+}
+
+PdnStatus pdn_embedded_thumbnail(const uint8_t *data, size_t size, uint8_t **png, size_t *png_len)
+{
+    size_t off, len;
+    PdnStatus st = header_span(data, size, &off, &len);
+    if (st != PDN_OK) return st;
+    const char *xml = (const char *)data + off;
+    size_t vl;
+    const char *v = xml_attr(xml, len, "png", &vl);
+    if (!v || vl < 8) return PDN_ERR_UNSUPPORTED;
+    uint8_t *out = malloc(vl / 4 * 3 + 3);
+    if (!out) return PDN_ERR_MEMORY;
+    size_t o = 0;
+    uint32_t acc = 0;
+    int bits = 0;
+    for (size_t i = 0; i < vl; i++) {
+        if (v[i] == '=') break;
+        int x = b64val((unsigned char)v[i]);
+        if (x < 0) continue;                    /* пробелы и переводы строк пропускаем */
+        acc = (acc << 6) | (uint32_t)x;
+        bits += 6;
+        if (bits >= 8) { bits -= 8; out[o++] = (uint8_t)(acc >> bits); }
+    }
+    if (o < 8 || memcmp(out, "\x89PNG", 4) != 0) { free(out); return PDN_ERR_CORRUPT; }
+    *png = out;
+    *png_len = o;
+    return PDN_OK;
+}
+
+typedef struct {
+    int         visible;
+    int         opacity;
+    int         mode;
+    Obj        *block;
+    uint32_t    w, h;
+    size_t      stride;
+    int         bpp;
+    int         needed;
+    uint8_t    *buf;      /* распакованные пиксели слоя (BGRA) */
+} LayerRef;
+
+PdnStatus pdn_decode(const uint8_t *data, size_t size, PdnImage *out, char *err, size_t errlen)
+{
+    return pdn_decode_ex(data, size, out, err, errlen, NULL, 0);
+}
+
+PdnStatus pdn_decode_ex(const uint8_t *data, size_t size, PdnImage *out, char *err, size_t errlen,
+                        const uint8_t *layer_mask, int n_mask)
+{
+    char dummy[4];
+    if (!err || !errlen) { err = dummy; errlen = sizeof dummy; }
+    char *volatile errv = err;
+    const volatile size_t errlenv = errlen;
+    err[0] = 0;
+    memset(out, 0, sizeof *out);
+
+    P p;
+    memset(&p, 0, sizeof p);
+    LayerRef *volatile layers = NULL;
+    uint8_t *volatile inflated = NULL;
+    uint8_t *volatile acc = NULL;
+    volatile int nlayers = 0;
+    PdnStatus st = PDN_OK;
+
+    /* --- заголовок --- */
+    size_t pos = 0;
+    if (pdn_is_pdn(data, size)) {
+        size_t off, len;
+        st = header_span(data, size, &off, &len);
+        if (st != PDN_OK) { snprintf(err, errlen, "%s", pdn_status_string(st)); return st; }
+        pos = off + len;
+    } else if (!(size >= 2 && data[0] == 0x1f && data[1] == 0x8b)) {
+        snprintf(err, errlen, "это не файл Paint.NET (нет сигнатуры PDN3)");
+        return PDN_ERR_NOT_PDN;
+    }
+    if (size < pos + 2) { snprintf(err, errlen, "файл обрезан"); return PDN_ERR_TRUNCATED; }
+
+    const uint8_t *stream;
+    size_t stream_len;
+    int deferred_mode;
+    if (data[pos] == 0x00 && data[pos + 1] == 0x01) {
+        stream = data + pos + 2;
+        stream_len = size - pos - 2;
+        deferred_mode = 1;
+    } else if (data[pos] == 0x1f && data[pos + 1] == 0x8b) {
+        inflated = gunzip_all(data + pos, size - pos, &stream_len);
+        if (!inflated) { snprintf(err, errlen, "не удалось распаковать документ"); return PDN_ERR_CORRUPT; }
+        stream = inflated;
+        deferred_mode = 0;
+    } else {
+        snprintf(err, errlen, "неизвестный формат данных после заголовка");
+        return PDN_ERR_UNSUPPORTED;
+    }
+
+    p.d = stream;
+    p.n = stream_len;
+    p.root = 1;
+
+    if (setjmp(p.jb)) {
+        st = p.status;
+        snprintf(errv, errlenv, "%s", p.msg);
+        goto cleanup;
+    }
+
+    /* --- разбор графа NRBF --- */
+    while (!p.ended) {
+        p.depth = 0;
+        (void)rec(&p);
+    }
+
+    Obj *doc = map_get(&p.objs, p.root);
+    if (!doc || doc->kind != K_CLASS || !ends_with(doc->ci->name, "Document"))
+        fail(&p, PDN_ERR_UNSUPPORTED, "корневой объект не является документом Paint.NET");
+
+    int64_t W = as_int(member(doc, "width"), 0), H = as_int(member(doc, "height"), 0);
+    if (W <= 0 || H <= 0 || W > (int64_t)MAX_SIDE || H > (int64_t)MAX_SIDE)
+        fail(&p, PDN_ERR_CORRUPT, "некорректные размеры изображения (%lld x %lld)", (long long)W, (long long)H);
+    if ((uint64_t)W * (uint64_t)H > MAX_PIXELS)
+        fail(&p, PDN_ERR_TOO_BIG, "изображение слишком большое (%lld x %lld)", (long long)W, (long long)H);
+
+    Obj *list = deref(&p, member(doc, "layers") ? *member(doc, "layers") : (Value){V_NULL, {0}});
+    if (!list) fail(&p, PDN_ERR_UNSUPPORTED, "в документе нет списка слоёв");
+    const Value *itemsv = member(list, "_items");
+    Obj *items = itemsv ? deref(&p, *itemsv) : NULL;
+    int64_t count = as_int(member(list, "_size"), -1);
+    if (!items || items->kind != K_ARRAY) fail(&p, PDN_ERR_UNSUPPORTED, "не найден массив слоёв");
+    if (count < 0 || count > (int64_t)items->nvals) count = items->nvals;
+    if (count == 0 || count > MAX_LAYERS) fail(&p, PDN_ERR_CORRUPT, "некорректное число слоёв (%lld)", (long long)count);
+    nlayers = (int)count;
+
+    layers = calloc((size_t)nlayers, sizeof *layers);
+    if (!layers) fail(&p, PDN_ERR_MEMORY, "недостаточно памяти");
+
+    for (int i = 0; i < nlayers; i++) {
+        LayerRef *L = &layers[i];
+        Obj *lay = deref(&p, items->vals[i]);
+        L->visible = 1; L->opacity = 255; L->mode = BM_NORMAL;
+        if (!lay || lay->kind != K_CLASS) continue;       /* пустой элемент - пропускаем */
+
+        /* свойства слоя: имя, видимость, непрозрачность, режим */
+        Obj *props = NULL;
+        const Value *pv = member_exact(lay, "Layer+properties");
+        if (pv) props = deref(&p, *pv);
+        if (!props) {
+            pv = member_exact(lay, "properties");
+            if (pv) props = deref(&p, *pv);
+        }
+        if (props) {
+            const Value *vis = member(props, "visible");
+            if (vis) L->visible = as_int(vis, 1) != 0;
+            const Value *op = member(props, "opacity");
+            if (op) { int64_t o = as_int(op, 255); L->opacity = (int)(o < 0 ? 0 : o > 255 ? 255 : o); }
+            const Value *bm = member(props, "blendMode");
+            Obj *bmo = bm ? deref(&p, *bm) : NULL;
+            if (bmo) {
+                int64_t m = as_int(member(bmo, "value__"), 0);
+                L->mode = (m >= 0 && m < BM_COUNT) ? (int)m : BM_NORMAL;
+            } else {
+                /* старый вариант: BitmapLayer.properties.blendOp - объект класса XxxBlendOp */
+                const Value *bp = member_exact(lay, "properties");
+                Obj *bpo = bp ? deref(&p, *bp) : NULL;
+                const Value *bo = bpo ? member(bpo, "blendOp") : NULL;
+                Obj *boo = bo ? deref(&p, *bo) : NULL;
+                if (boo && boo->kind == K_CLASS) L->mode = blend_from_class_name(boo->ci->name);
+            }
+        }
+
+        /* поверхность и блок пикселей */
+        const Value *sv = member(lay, "surface");
+        Obj *surf = sv ? deref(&p, *sv) : NULL;
+        if (!surf) continue;
+        L->w = (uint32_t)as_int(member(surf, "width"), 0);
+        L->h = (uint32_t)as_int(member(surf, "height"), 0);
+        L->stride = (size_t)as_int(member(surf, "stride"), 0);
+        const Value *sc = member(surf, "scan0");
+        Obj *blk = sc ? deref(&p, *sc) : NULL;
+        if (!blk || blk->kind != K_CLASS || L->w == 0 || L->h == 0) continue;
+        if (L->w > MAX_SIDE || L->h > MAX_SIDE || (uint64_t)L->w * L->h > MAX_PIXELS)
+            fail(&p, PDN_ERR_TOO_BIG, "слой слишком большой");
+        if (L->stride >= (size_t)L->w * 4)      L->bpp = 4;
+        else if (L->stride >= (size_t)L->w * 3) L->bpp = 3;
+        else fail(&p, PDN_ERR_CORRUPT, "некорректный stride слоя");
+        L->block = blk;
+        blk->owner = i;
+        if (layer_mask) L->visible = i < n_mask && layer_mask[i] != 0;
+        L->needed = L->visible && L->opacity > 0;
+    }
+
+    /* --- накопитель результата --- */
+    size_t acc_bytes = (size_t)W * (size_t)H * 4;
+    acc = calloc(acc_bytes, 1);
+    if (!acc) fail(&p, PDN_ERR_MEMORY, "недостаточно памяти для изображения");
+
+    /* --- пиксели: блоки идут в порядке появления в потоке --- */
+    Tail tail = { stream, stream_len, p.pos };
+    int next = 0;                         /* следующий слой, который надо свести */
+    char perr[160] = "";
+
+    for (size_t b = 0; b < p.nblocks; b++) {
+        Obj *blk = p.blocks[b];
+        const Value *lv = member(blk, "length64");
+        if (!lv) lv = member(blk, "length");
+        int64_t length = as_int(lv, -1);
+        if (length < 0) fail(&p, PDN_ERR_CORRUPT, "некорректная длина блока пикселей");
+        if (as_int(member(blk, "hasParent"), 0)) continue;        /* вложенный блок - своих данных нет */
+
+        int idx = blk->owner;
+        LayerRef *L = idx >= 0 ? &layers[idx] : NULL;
+        int want = L && L->needed;
+        if (want) {
+            uint64_t need_bytes = (uint64_t)L->stride * (L->h - 1) + (uint64_t)L->w * (uint64_t)L->bpp;
+            if ((uint64_t)length < need_bytes) fail(&p, PDN_ERR_CORRUPT, "блок пикселей слишком мал для слоя");
+        }
+
+        const Value *dv = member(blk, "deferred");
+        if (as_int(dv, 0)) {
+            if (!deferred_mode) fail(&p, PDN_ERR_CORRUPT, "отложенные пиксели в сжатом документе");
+            uint8_t *dst = NULL;
+            if (want) {
+                if ((uint64_t)length > (uint64_t)MAX_PIXELS * 4 + ((uint64_t)1 << 26)) fail(&p, PDN_ERR_TOO_BIG, "слой слишком большой");
+                dst = malloc((size_t)length ? (size_t)length : 1);
+                if (!dst) fail(&p, PDN_ERR_MEMORY, "недостаточно памяти для слоя");
+            }
+            st = read_deferred(&tail, (uint64_t)length, dst, perr, sizeof perr);
+            if (st != PDN_OK) { free(dst); fail(&p, st, "%s", perr); }
+            if (want) L->buf = dst;
+        } else if (want) {
+            const Value *pd = member(blk, "pointerData");
+            Obj *po = pd ? deref(&p, *pd) : NULL;
+            if (!po || po->kind != K_BYTES || po->nbytes < (size_t)length)
+                fail(&p, PDN_ERR_UNSUPPORTED, "блок пикселей без данных");
+            L->buf = malloc(po->nbytes ? po->nbytes : 1);
+            if (!L->buf) fail(&p, PDN_ERR_MEMORY, "недостаточно памяти для слоя");
+            memcpy(L->buf, po->bytes, po->nbytes);
+        }
+
+        /* свести всё, что уже готово, строго снизу вверх */
+        while (next < nlayers && (!layers[next].needed || layers[next].buf)) {
+            LayerRef *C = &layers[next];
+            if (C->needed) {
+                composite(acc, (uint32_t)W, (uint32_t)H, C->buf, C->stride, C->bpp, C->w, C->h, C->opacity, C->mode);
+                free(C->buf);
+                C->buf = NULL;
+                C->needed = 0;
+            }
+            next++;
+        }
+    }
+    /* слои, для которых данных так и не нашлось */
+    while (next < nlayers) {
+        if (layers[next].needed && !layers[next].buf)
+            fail(&p, PDN_ERR_CORRUPT, "у слоя %d нет данных пикселей", next + 1);
+        if (layers[next].needed) {
+            LayerRef *C = &layers[next];
+            composite(acc, (uint32_t)W, (uint32_t)H, C->buf, C->stride, C->bpp, C->w, C->h, C->opacity, C->mode);
+        }
+        next++;
+    }
+
+    /* есть ли полупрозрачные пиксели */
+    int has_alpha = 0;
+    for (size_t i = 3; i < acc_bytes; i += 4)
+        if (acc[i] != 255) { has_alpha = 1; break; }
+
+    out->width = (uint32_t)W;
+    out->height = (uint32_t)H;
+    out->n_layers = nlayers;
+    out->has_alpha = has_alpha;
+    out->rgba = acc;
+    acc = NULL;
+    st = PDN_OK;
+
+cleanup:
+    if (layers) {
+        for (int i = 0; i < nlayers; i++) free(layers[i].buf);
+        free(layers);
+    }
+    free(acc);
+    free(inflated);
+    free(p.blocks);
+    for (size_t i = 0; i < p.nallocs; i++) free(p.allocs[i]);
+    free(p.allocs);
+    map_free(&p.objs);
+    map_free(&p.classes);
+    return st;
+}

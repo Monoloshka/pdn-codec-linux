@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.16)
+project(qpdn LANGUAGES C CXX)
+
+# cmake -S qt -B build/qt6 -DQT_MAJOR=6   (или 5)
+set(QT_MAJOR 6 CACHE STRING "Версия Qt: 5 или 6")
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+find_package(Qt${QT_MAJOR} REQUIRED COMPONENTS Gui)
+find_package(ZLIB REQUIRED)
+
+add_library(qpdn MODULE pdnplugin.cpp ../src/pdn.c)
+target_compile_definitions(qpdn PRIVATE _DEFAULT_SOURCE QT_NO_KEYWORDS)
+target_link_libraries(qpdn PRIVATE Qt${QT_MAJOR}::Gui ZLIB::ZLIB m)
+set_target_properties(qpdn PROPERTIES PREFIX "")
+
+# Каталог плагинов Qt: можно задать -DPDN_QT_PLUGIN_DIR=..., иначе спрашиваем qmake
+if(NOT PDN_QT_PLUGIN_DIR)
+  foreach(q qmake${QT_MAJOR} qmake-qt${QT_MAJOR} qmake)
+    find_program(_q ${q})
+    if(_q)
+      execute_process(COMMAND ${_q} -query QT_INSTALL_PLUGINS OUTPUT_VARIABLE _d
+                      OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+      if(_d AND IS_DIRECTORY "${_d}")
+        set(PDN_QT_PLUGIN_DIR "${_d}")
+        break()
+      endif()
+    endif()
+    unset(_q CACHE)
+  endforeach()
+endif()
+if(NOT PDN_QT_PLUGIN_DIR)
+  message(FATAL_ERROR "Не удалось определить каталог плагинов Qt${QT_MAJOR}, укажите -DPDN_QT_PLUGIN_DIR=...")
+endif()
+message(STATUS "Плагин Qt${QT_MAJOR} будет установлен в ${PDN_QT_PLUGIN_DIR}/imageformats")
+install(TARGETS qpdn LIBRARY DESTINATION ${PDN_QT_PLUGIN_DIR}/imageformats)
