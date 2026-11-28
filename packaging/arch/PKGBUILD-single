@@ -1,0 +1,66 @@
+# Arch Linux, Manjaro, EndeavourOS, CachyOS: ВСЁ В ОДНОМ ФАЙЛЕ.
+# Даёт один пакет pdn-codec-<версия>-x86_64.pkg.tar.zst для раздела Releases на GitHub:
+# скачал, поставил (`sudo pacman -U файл` или двойной щелчок в Pamac), готово.
+#
+# Сборка из корня исходников:   make arch
+#
+# Внутри: модуль gdk-pixbuf (GTK, обои GNOME/Cinnamon/Xfce), миниатюры, тип файла, pdn2png/png2pdn,
+# плагины Qt 6 и Qt 5 (KDE: Gwenview, Dolphin, обои Plasma) и, если при сборке был Rust,
+# загрузчики glycin (GNOME «Изображения»). Qt не тянется зависимостью: плагин лежит в каталоге
+# Qt и просто не используется, если Qt нет.
+#
+# Для AUR и тех, кто хочет ставить части отдельно, есть обычный PKGBUILD (пакеты по частям).
+
+pkgname=pdn-codec
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="Paint.NET image (.pdn) support for GTK, Qt/KDE, GNOME, thumbnails and the desktop (all in one)"
+arch=(x86_64 aarch64)
+url="https://github.com/Monoloshka/pdn-codec-linux"
+license=(Zlib)
+depends=(gdk-pixbuf2 glib2 zlib shared-mime-info)
+optdepends=('qt6-base: .pdn in Qt 6 programs and KDE Plasma 6'
+            'qt5-base: .pdn in Qt 5 programs')
+makedepends=(gettext cmake pkgconf qt6-base qt5-base)
+provides=(pdn-codec-qt6 pdn-codec-qt5)
+conflicts=(pdn-codec-qt6 pdn-codec-qt5)
+replaces=(pdn-codec-qt6 pdn-codec-qt5)
+install=pdn-codec.install
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+_have_cargo() { command -v cargo >/dev/null 2>&1; }
+
+build() {
+  cd "$pkgname-$pkgver"
+  make PREFIX=/usr
+  cmake -S qt -B build/qt6 -DQT_MAJOR=6 -DCMAKE_BUILD_TYPE=None -DPDN_QT_PLUGIN_DIR=/usr/lib/qt6/plugins
+  cmake --build build/qt6
+  cmake -S qt -B build/qt5 -DQT_MAJOR=5 -DCMAKE_BUILD_TYPE=None -DPDN_QT_PLUGIN_DIR=/usr/lib/qt/plugins
+  cmake --build build/qt5
+  if _have_cargo; then
+    make glycin PREFIX=/usr
+  else
+    echo ">>> cargo не найден: пакет будет без загрузчиков glycin (GNOME «Изображения»)."
+  fi
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  make PREFIX=/usr check-c
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" PREFIX=/usr install
+  DESTDIR="$pkgdir" cmake --install build/qt6
+  DESTDIR="$pkgdir" cmake --install build/qt5
+  if [ -x build/glycin-2/release/glycin-pdn ]; then
+    make install-glycin DESTDIR="$pkgdir" PREFIX=/usr LIBEXECDIR=/usr/lib
+    depends+=(libseccomp)
+    provides+=(pdn-codec-glycin)
+    conflicts+=(pdn-codec-glycin)
+    replaces+=(pdn-codec-glycin)
+  fi
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

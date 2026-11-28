@@ -11,10 +11,10 @@ CATEGORY="x-window"
 SHORT_DESC="Paint.NET image (.pdn) support for GTK, thumbnails and the desktop."
 MAINTAINER="pdn-codec@users.noreply.github.com"
 LICENSE="zlib"
-WEB_SITE="https://example.invalid/pdn-codec"
+WEB_SITE="https://github.com/Monoloshka/pdn-codec-linux"
 
 TARBALL="$PACKAGE-$VERSION.tar.gz"
-WGET_URL="https://example.invalid/pdn-codec/$TARBALL"
+WGET_URL="https://github.com/Monoloshka/pdn-codec-linux/releases/download/v$VERSION/$TARBALL"
 
 DEPENDS="gdk-pixbuf glib zlib shared-mime-info"
 BUILD_DEPENDS="gdk-pixbuf-dev glib-dev zlib-dev gettext pkg-config"

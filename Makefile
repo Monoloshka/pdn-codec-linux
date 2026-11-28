@@ -136,37 +136,37 @@ glycin:
 
 install-glycin:
 	for p in $(GLYCIN_PROTOCOLS); do \
-	  install -d $(DESTDIR)$(LIBEXECDIR)/glycin-loaders/$$p+ $(DESTDIR)$(DATADIR)/glycin-loaders/$$p+/conf.d; \
-	  install -m 755 build/glycin-$$p/release/glycin-pdn $(DESTDIR)$(LIBEXECDIR)/glycin-loaders/$$p+/glycin-pdn; \
+	  install -d "$(DESTDIR)$(LIBEXECDIR)"/glycin-loaders/$$p+ "$(DESTDIR)$(DATADIR)"/glycin-loaders/$$p+/conf.d; \
+	  install -m 755 build/glycin-$$p/release/glycin-pdn "$(DESTDIR)$(LIBEXECDIR)"/glycin-loaders/$$p+/glycin-pdn; \
 	  sed 's|@LOADERDIR@|$(LIBEXECDIR)/glycin-loaders/'$$p'+|' glycin/common/glycin-pdn.conf.in \
-	    > $(DESTDIR)$(DATADIR)/glycin-loaders/$$p+/conf.d/glycin-pdn.conf; \
-	  chmod 644 $(DESTDIR)$(DATADIR)/glycin-loaders/$$p+/conf.d/glycin-pdn.conf; \
+	    > "$(DESTDIR)$(DATADIR)"/glycin-loaders/$$p+/conf.d/glycin-pdn.conf; \
+	  chmod 644 "$(DESTDIR)$(DATADIR)"/glycin-loaders/$$p+/conf.d/glycin-pdn.conf; \
 	done
 
 uninstall-glycin:
 	for p in $(GLYCIN_PROTOCOLS); do \
-	  rm -f $(DESTDIR)$(LIBEXECDIR)/glycin-loaders/$$p+/glycin-pdn $(DESTDIR)$(DATADIR)/glycin-loaders/$$p+/conf.d/glycin-pdn.conf; \
+	  rm -f "$(DESTDIR)$(LIBEXECDIR)"/glycin-loaders/$$p+/glycin-pdn "$(DESTDIR)$(DATADIR)"/glycin-loaders/$$p+/conf.d/glycin-pdn.conf; \
 	done
 
 # ---------- установка ----------
 install: all
-	install -d $(DESTDIR)$(MODDIR) $(DESTDIR)$(BINDIR) $(DESTDIR)$(DATADIR)/mime/packages $(DESTDIR)$(THUMBNAILERDIR)
-	install -m 644 build/libpixbufloader-pdn.so $(DESTDIR)$(MODDIR)/
-	install -m 755 build/pdn-thumbnailer $(DESTDIR)$(BINDIR)/
-	ln -sf pdn-thumbnailer $(DESTDIR)$(BINDIR)/pdn2png
-	ln -sf pdn-thumbnailer $(DESTDIR)$(BINDIR)/png2pdn
-	install -m 644 build/paintnet.xml $(DESTDIR)$(DATADIR)/mime/packages/paintnet.xml
+	install -d "$(DESTDIR)$(MODDIR)" "$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(DATADIR)"/mime/packages "$(DESTDIR)$(THUMBNAILERDIR)"
+	install -m 644 build/libpixbufloader-pdn.so "$(DESTDIR)$(MODDIR)"/
+	install -m 755 build/pdn-thumbnailer "$(DESTDIR)$(BINDIR)"/
+	ln -sf pdn-thumbnailer "$(DESTDIR)$(BINDIR)"/pdn2png
+	ln -sf pdn-thumbnailer "$(DESTDIR)$(BINDIR)"/png2pdn
+	install -m 644 build/paintnet.xml "$(DESTDIR)$(DATADIR)"/mime/packages/paintnet.xml
 ifndef NO_ASSOC
-	install -m 644 data/paintnet-assoc.xml $(DESTDIR)$(DATADIR)/mime/packages/paintnet-assoc.xml
+	install -m 644 data/paintnet-assoc.xml "$(DESTDIR)$(DATADIR)"/mime/packages/paintnet-assoc.xml
 endif
-	install -m 644 build/pdn.thumbnailer $(DESTDIR)$(THUMBNAILERDIR)/pdn.thumbnailer
-	install -d $(DESTDIR)$(MANDIR)/man1
-	install -m 644 docs/pdn-thumbnailer.1 $(DESTDIR)$(MANDIR)/man1/pdn-thumbnailer.1
-	ln -sf pdn-thumbnailer.1 $(DESTDIR)$(MANDIR)/man1/pdn2png.1
-	ln -sf pdn-thumbnailer.1 $(DESTDIR)$(MANDIR)/man1/png2pdn.1
+	install -m 644 build/pdn.thumbnailer "$(DESTDIR)$(THUMBNAILERDIR)"/pdn.thumbnailer
+	install -d "$(DESTDIR)$(MANDIR)"/man1
+	install -m 644 docs/pdn-thumbnailer.1 "$(DESTDIR)$(MANDIR)"/man1/pdn-thumbnailer.1
+	ln -sf pdn-thumbnailer.1 "$(DESTDIR)$(MANDIR)"/man1/pdn2png.1
+	ln -sf pdn-thumbnailer.1 "$(DESTDIR)$(MANDIR)"/man1/png2pdn.1
 	for l in $(MO_LINGUAS); do \
-	  install -d $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES; \
-	  install -m 644 build/locale/$$l/LC_MESSAGES/$(NAME).mo $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/; \
+	  install -d "$(DESTDIR)$(LOCALEDIR)"/$$l/LC_MESSAGES; \
+	  install -m 644 build/locale/$$l/LC_MESSAGES/$(NAME).mo "$(DESTDIR)$(LOCALEDIR)"/$$l/LC_MESSAGES/; \
 	done
 ifeq ($(DESTDIR)$(NO_POSTINSTALL),)
 	-update-mime-database $(DATADIR)/mime
@@ -174,15 +174,15 @@ ifeq ($(DESTDIR)$(NO_POSTINSTALL),)
 endif
 
 install-qt:
-	for v in 6 5; do [ -d build/qt$$v ] && DESTDIR=$(DESTDIR) cmake --install build/qt$$v || true; done
+	for v in 6 5; do [ -d build/qt$$v ] && DESTDIR="$(DESTDIR)" cmake --install build/qt$$v || true; done
 
 uninstall:
-	rm -f $(DESTDIR)$(MODDIR)/libpixbufloader-pdn.so
-	rm -f $(DESTDIR)$(BINDIR)/pdn-thumbnailer $(DESTDIR)$(BINDIR)/pdn2png $(DESTDIR)$(BINDIR)/png2pdn
-	rm -f $(DESTDIR)$(DATADIR)/mime/packages/paintnet.xml $(DESTDIR)$(DATADIR)/mime/packages/paintnet-assoc.xml
-	rm -f $(DESTDIR)$(THUMBNAILERDIR)/pdn.thumbnailer
-	rm -f $(DESTDIR)$(MANDIR)/man1/pdn-thumbnailer.1 $(DESTDIR)$(MANDIR)/man1/pdn2png.1 $(DESTDIR)$(MANDIR)/man1/png2pdn.1
-	for l in $(LINGUAS); do rm -f $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/$(NAME).mo; done
+	rm -f "$(DESTDIR)$(MODDIR)"/libpixbufloader-pdn.so
+	rm -f "$(DESTDIR)$(BINDIR)"/pdn-thumbnailer "$(DESTDIR)$(BINDIR)"/pdn2png "$(DESTDIR)$(BINDIR)"/png2pdn
+	rm -f "$(DESTDIR)$(DATADIR)"/mime/packages/paintnet.xml "$(DESTDIR)$(DATADIR)"/mime/packages/paintnet-assoc.xml
+	rm -f "$(DESTDIR)$(THUMBNAILERDIR)"/pdn.thumbnailer
+	rm -f "$(DESTDIR)$(MANDIR)"/man1/pdn-thumbnailer.1 "$(DESTDIR)$(MANDIR)"/man1/pdn2png.1 "$(DESTDIR)$(MANDIR)"/man1/png2pdn.1
+	for l in $(LINGUAS); do rm -f "$(DESTDIR)$(LOCALEDIR)"/$$l/LC_MESSAGES/$(NAME).mo; done
 ifeq ($(DESTDIR)$(NO_POSTINSTALL),)
 	-update-mime-database $(DATADIR)/mime
 	-$(QUERY) --update-cache
@@ -218,7 +218,19 @@ dist:
 	tar -C build -czf build/$(NAME)-$(VERSION).tar.gz $(NAME)-$(VERSION)
 	@echo "build/$(NAME)-$(VERSION).tar.gz"
 
+# ---------- один пакет для Arch / Manjaro / EndeavourOS (для раздела Releases) ----------
+# Результат: build/arch/pdn-codec-$(VERSION)-1-<arch>.pkg.tar.zst
+# MAKEPKG_FLAGS=-d - не проверять зависимости сборки через pacman (если cmake стоит не из pacman)
+MAKEPKG_FLAGS ?=
+arch: dist
+	rm -rf build/arch
+	mkdir -p build/arch
+	cp build/$(NAME)-$(VERSION).tar.gz packaging/arch/pdn-codec.install build/arch/
+	cp packaging/arch/PKGBUILD-single build/arch/PKGBUILD
+	cd build/arch && makepkg -f $(MAKEPKG_FLAGS)
+	@ls build/arch/*.pkg.tar.zst
+
 clean:
 	rm -rf build
 
-.PHONY: all mo pot update-po qt glycin install install-qt install-glycin uninstall uninstall-glycin check check-c dist clean
+.PHONY: all arch mo pot update-po qt glycin install install-qt install-glycin uninstall uninstall-glycin check check-c dist clean

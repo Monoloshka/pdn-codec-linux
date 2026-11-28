@@ -16,8 +16,8 @@ triggers="gdk-pixbuf-loaders mimedb"
 short_desc="Paint.NET image (.pdn) support for GTK, thumbnails and the desktop"
 maintainer="pdn-codec contributors <pdn-codec@users.noreply.github.com>"
 license="Zlib"
-homepage="https://example.invalid/pdn-codec"
-distfiles="https://example.invalid/pdn-codec/pdn-codec-${version}.tar.gz"
+homepage="https://github.com/Monoloshka/pdn-codec-linux"
+distfiles="https://github.com/Monoloshka/pdn-codec-linux/releases/download/v${version}/pdn-codec-${version}.tar.gz"
 checksum=0000000000000000000000000000000000000000000000000000000000000000
 
 post_build() {

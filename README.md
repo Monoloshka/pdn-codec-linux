@@ -41,12 +41,21 @@ list of image formats only at startup. In Cinnamon you can simply press Ctrl+Alt
 
 Removal: `sudo apt remove pdn-codec qt6-image-formats-plugin-pdn glycin-loaders-pdn`.
 
-### Arch Linux, Manjaro, EndeavourOS
+### Arch Linux, Manjaro, EndeavourOS, CachyOS (prebuilt package, one file)
+
+Download `pdn-codec-1.1.0-1-x86_64.pkg.tar.zst` from the [Releases](https://github.com/Monoloshka/pdn-codec-linux/releases) page and run:
 
 ```sh
-make dist && cp build/pdn-codec-1.1.0.tar.gz packaging/arch/ && cd packaging/arch
-makepkg -si
+sudo pacman -U ~/Downloads/pdn-codec-1.1.0-1-x86_64.pkg.tar.zst
 ```
+
+On Manjaro you can simply double-click the file: the Pamac installer opens.
+Then **log out and log back in** (KDE Plasma: `systemctl --user restart plasma-plasmashell`).
+
+Removal: `sudo pacman -R pdn-codec`.
+
+Build such a file yourself: `make arch` (output in `build/arch/`). The recipe for split packages
+(for the AUR): `packaging/arch/PKGBUILD`.
 
 ### Other distributions
 

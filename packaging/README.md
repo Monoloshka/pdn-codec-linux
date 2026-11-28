@@ -20,7 +20,7 @@
 |---|---|---|---|
 | **.deb** | Debian, Ubuntu, **Linux Mint**, Pop!_OS, Zorin, elementary | `../debian/` | **Собран, установлен через apt, проверен и удалён.** lintian без ошибок. |
 | **.rpm** | Fedora, openSUSE, RHEL/Alma/Rocky, Mageia | `rpm/pdn-codec.spec` | **Собран** rpmbuild (на Ubuntu), rpmlint без ошибок. Не устанавливался на Fedora. |
-| **.pkg.tar.zst** | Arch, Manjaro, EndeavourOS | `arch/PKGBUILD` | **Собран makepkg, установлен pacman на EndeavourOS**, обои Plasma 6 работают. Часть glycin не собиралась. |
+| **.pkg.tar.zst** | Arch, Manjaro, EndeavourOS | `arch/PKGBUILD-single` (один файл, `make arch`), `arch/PKGBUILD` (по частям, для AUR) | **Оба собраны makepkg и установлены pacman на EndeavourOS**, обои Plasma 6 работают. Часть glycin не собиралась (не было Rust). |
 | **.apk** | Alpine, postmarketOS | `alpine/APKBUILD` | Только проверка синтаксиса. |
 | **ebuild** | Gentoo, Calculate | `gentoo/media-libs/pdn-codec/` | Только проверка синтаксиса. |
 | **.xbps** | Void Linux | `void/srcpkgs/pdn-codec/template` | Только проверка синтаксиса. |

@@ -1,4 +1,5 @@
 # Arch Linux, Manjaro, EndeavourOS, CachyOS.
+# Пакеты по частям (для AUR). Один файл со всем сразу: PKGBUILD-single, `make arch`.
 # Сборка: положите рядом архив из `make dist` (pdn-codec-1.1.0.tar.gz) и выполните `makepkg -si`.
 # Кэш загрузчиков gdk-pixbuf и база MIME обновляются хуками pacman из пакетов
 # gdk-pixbuf2 и shared-mime-info. pdn-codec.install только напоминает перезапустить сеанс.
@@ -11,10 +12,10 @@ pkgver=1.1.0
 pkgrel=1
 pkgdesc="Paint.NET image (.pdn) support for GTK, thumbnails and the desktop"
 arch=(x86_64 aarch64 i686)
-url="https://example.invalid/pdn-codec"
+url="https://github.com/Monoloshka/pdn-codec-linux"
 license=(Zlib)
 makedepends=(gdk-pixbuf2 glib2 zlib gettext cmake pkgconf qt6-base qt5-base cargo libseccomp)
-source=("$pkgbase-$pkgver.tar.gz")
+source=("$pkgbase-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgbase-$pkgver.tar.gz")
 sha256sums=('SKIP')   # замените на `makepkg -g`, когда архив будет опубликован
 
 build() {

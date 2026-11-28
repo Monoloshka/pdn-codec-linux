@@ -9,8 +9,8 @@ EAPI=8
 inherit gnome2-utils toolchain-funcs xdg
 
 DESCRIPTION="Paint.NET image (.pdn) support for GTK, Qt, thumbnails and the desktop"
-HOMEPAGE="https://example.invalid/pdn-codec"
-SRC_URI="https://example.invalid/pdn-codec/${P}.tar.gz"
+HOMEPAGE="https://github.com/Monoloshka/pdn-codec-linux"
+SRC_URI="https://github.com/Monoloshka/pdn-codec-linux/releases/download/v${PV}/${P}.tar.gz"
 
 LICENSE="ZLIB"
 SLOT="0"

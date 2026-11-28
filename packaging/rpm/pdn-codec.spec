@@ -16,7 +16,7 @@ Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Paint.NET image (.pdn) support for GTK, thumbnails and the desktop
 License:        Zlib
-URL:            https://example.invalid/pdn-codec
+URL:            https://github.com/Monoloshka/pdn-codec-linux
 Source0:        %{name}-%{version}.tar.gz
 %if 0%{?suse_version}
 Group:          Productivity/Graphics/Other

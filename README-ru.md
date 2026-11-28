@@ -40,12 +40,21 @@ sudo apt install ./pdn-codec_1.1.0_amd64.deb ./qt6-image-formats-plugin-pdn_1.1.
 
 Удаление: `sudo apt remove pdn-codec qt6-image-formats-plugin-pdn glycin-loaders-pdn`.
 
-### Arch Linux, Manjaro, EndeavourOS
+### Arch Linux, Manjaro, EndeavourOS, CachyOS (готовый пакет, один файл)
+
+Скачайте `pdn-codec-1.1.0-1-x86_64.pkg.tar.zst` со страницы [Releases](https://github.com/Monoloshka/pdn-codec-linux/releases) и выполните:
 
 ```sh
-make dist && cp build/pdn-codec-1.1.0.tar.gz packaging/arch/ && cd packaging/arch
-makepkg -si
+sudo pacman -U ~/Загрузки/pdn-codec-1.1.0-1-x86_64.pkg.tar.zst
 ```
+
+В Manjaro можно просто дважды щёлкнуть по файлу: откроется установщик Pamac.
+Затем **выйдите из сеанса и войдите снова** (KDE Plasma: `systemctl --user restart plasma-plasmashell`).
+
+Удаление: `sudo pacman -R pdn-codec`.
+
+Собрать такой файл самому: `make arch` (результат в `build/arch/`). Рецепт пакетов по частям
+(для AUR): `packaging/arch/PKGBUILD`.
 
 ### Другие дистрибутивы
 
