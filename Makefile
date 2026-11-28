@@ -4,6 +4,8 @@
 #   make qt              собрать плагины Qt5/Qt6 (нужен cmake и заголовки Qt)
 #   make glycin          собрать загрузчики glycin для GNOME Loupe (нужны cargo >= 1.93 и libseccomp)
 #   make check           тесты
+#   make deb             один пакет .deb со всем (Linux Mint, Ubuntu, Debian)
+#   make arch            один пакет для Arch / Manjaro / EndeavourOS
 #   sudo make install    установить в систему (PREFIX=/usr по умолчанию)
 #   make install DESTDIR=/путь   установить во временный корень (для сборки пакетов)
 #   sudo make uninstall  удалить
@@ -56,8 +58,8 @@ MO_LINGUAS := $(LINGUAS)
 endif
 MOFILES := $(foreach l,$(MO_LINGUAS),build/locale/$(l)/LC_MESSAGES/$(NAME).mo)
 
-CORE_OBJ := build/pdn.o build/pdn_write.o
-HEADERS  := src/pdn.h src/pdn-i18n.h
+CORE_OBJ := build/pdn.o build/pdn_write.o build/pdn_keep.o
+HEADERS  := src/pdn.h src/pdn-i18n.h src/pdn_keep.h
 
 all: build/libpixbufloader-pdn.so build/pdn-thumbnailer build/paintnet.xml build/pdn.thumbnailer mo
 
@@ -192,8 +194,12 @@ endif
 check: all
 	$(PYTHON) tests/run_tests.py
 	$(PYTHON) tests/test_loader.py
+	$(PYTHON) tests/test_rotate.py
 	$(CC) $(CPPFLAGS) -std=gnu99 -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined \
 	    tests/roundtrip.c src/pdn.c src/pdn_write.c -o build/roundtrip -pthread -lz -lm && build/roundtrip
+	$(CC) $(CPPFLAGS) -std=gnu99 -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	    tests/layers_test.c src/pdn.c src/pdn_write.c src/pdn_keep.c -o build/layers-asan -pthread -lz -lm && \
+	    build/layers-asan tests/data/*.pdn
 
 # Проверка без Python и санитайзеров: запускается при сборке пакетов (dh_auto_test, %check)
 check-c: | build
@@ -201,6 +207,8 @@ check-c: | build
 	build/roundtrip-c
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/decode_refs.c src/pdn.c -o build/decode-refs $(LDFLAGS) -lz -lm
 	build/decode-refs tests/data
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/layers_test.c src/pdn.c src/pdn_write.c src/pdn_keep.c -o build/layers-test $(LDFLAGS) -pthread -lz -lm
+	build/layers-test tests/data/*.pdn
 
 # ---------- архив исходников (из него собираются все пакеты) ----------
 dist:
@@ -230,7 +238,20 @@ arch: dist
 	cd build/arch && makepkg -f $(MAKEPKG_FLAGS)
 	@ls build/arch/*.pkg.tar.zst
 
+# ---------- один пакет .deb для Linux Mint / Ubuntu / Debian (для раздела Releases) ----------
+# Результат: build/deb/pdn-codec_$(VERSION)_<arch>.deb - всё в одном файле, как `make arch`.
+# Рецепт: packaging/deb-single/ (пакеты по частям для самого Debian - в debian/).
+# DEB_BUILD_PROFILES=pkg.pdn-codec.noglycin - без загрузчиков glycin, даже если есть Rust.
+deb: dist
+	rm -rf build/deb
+	mkdir -p build/deb
+	tar -C build/deb -xzf build/$(NAME)-$(VERSION).tar.gz
+	cd build/deb/$(NAME)-$(VERSION)/debian && rm -f control rules *.install *.docs && \
+	  cp ../packaging/deb-single/* . && chmod +x rules
+	cd build/deb/$(NAME)-$(VERSION) && dpkg-buildpackage -us -uc -b
+	@ls build/deb/*.deb
+
 clean:
 	rm -rf build
 
-.PHONY: all arch mo pot update-po qt glycin install install-qt install-glycin uninstall uninstall-glycin check check-c dist clean
+.PHONY: all arch deb mo pot update-po qt glycin install install-qt install-glycin uninstall uninstall-glycin check check-c dist clean

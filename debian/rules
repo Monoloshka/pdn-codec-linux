@@ -41,11 +41,11 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 endif
 
 override_dh_auto_install:
-	$(MAKE) install PREFIX=/usr MODDIR=$(MODDIR) DESTDIR=$(CURDIR)/debian/tmp
-	DESTDIR=$(CURDIR)/debian/tmp cmake --install build/qt6
-	DESTDIR=$(CURDIR)/debian/tmp cmake --install build/qt5
+	$(MAKE) install PREFIX=/usr MODDIR=$(MODDIR) DESTDIR="$(CURDIR)/debian/tmp"
+	DESTDIR="$(CURDIR)/debian/tmp" cmake --install build/qt6
+	DESTDIR="$(CURDIR)/debian/tmp" cmake --install build/qt5
 ifneq (,$(WITH_GLYCIN))
-	$(MAKE) install-glycin PREFIX=/usr DESTDIR=$(CURDIR)/debian/tmp
+	$(MAKE) install-glycin PREFIX=/usr DESTDIR="$(CURDIR)/debian/tmp"
 endif
 
 override_dh_auto_clean:

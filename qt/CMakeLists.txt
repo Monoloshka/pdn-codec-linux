@@ -9,19 +9,25 @@ set(CMAKE_C_STANDARD 99)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 find_package(Qt${QT_MAJOR} REQUIRED COMPONENTS Gui)
+# DBus - для уведомления «слои объединены»; без него предупреждение уходит только в журнал
+find_package(Qt${QT_MAJOR} QUIET OPTIONAL_COMPONENTS DBus)
 find_package(ZLIB REQUIRED)
 find_package(Threads REQUIRED)
 
 # Каталог переводов: тот же, что у остальной части кодека (make LOCALEDIR=...)
 set(PDN_LOCALEDIR "/usr/share/locale" CACHE PATH "Каталог переводов gettext (как LOCALEDIR у make)")
 
-add_library(qpdn MODULE pdnplugin.cpp ../src/pdn.c ../src/pdn_write.c)
+add_library(qpdn MODULE pdnplugin.cpp ../src/pdn.c ../src/pdn_write.c ../src/pdn_keep.c)
 target_compile_definitions(qpdn PRIVATE _DEFAULT_SOURCE QT_NO_KEYWORDS
                            GETTEXT_PACKAGE="pdn-codec" PDN_LOCALEDIR="${PDN_LOCALEDIR}")
 if(PDN_DISABLE_NLS)
   target_compile_definitions(qpdn PRIVATE PDN_DISABLE_NLS)
 endif()
 target_link_libraries(qpdn PRIVATE Qt${QT_MAJOR}::Gui ZLIB::ZLIB Threads::Threads m)
+if(TARGET Qt${QT_MAJOR}::DBus)
+  target_link_libraries(qpdn PRIVATE Qt${QT_MAJOR}::DBus)
+  target_compile_definitions(qpdn PRIVATE PDN_HAVE_QTDBUS)
+endif()
 set_target_properties(qpdn PROPERTIES PREFIX "")
 
 # Каталог плагинов Qt: можно задать -DPDN_QT_PLUGIN_DIR=..., иначе спрашиваем qmake

@@ -19,27 +19,51 @@ That is why `.pdn` files can be opened, saved and shown as thumbnails by every p
 
 All layers are merged, taking into account visibility, opacity and all 14 Paint.NET blend modes.
 Like PNG and JPEG, the resolution (DPI) is preserved. Messages are translated with gettext
-(Russian is available now), see [`po/README.md`](po/README.md).
+(English as the source language, plus Russian, German, Spanish, Arabic, Afrikaans, Swahili, Hindi and Japanese; the language follows the system language, with English as the fallback), see [`po/README.md`](po/README.md).
 
-> **Saving always produces a single layer.** Programs (Xviewer, Gwenview) hand the codec a flat
-> picture that no longer has layers. If you open a multi-layer file in Xviewer and press Ctrl+S,
-> the layers of the original are lost, just as when saving a .pdn as PNG. If you need the layers,
-> work on a copy.
+> **Rotating and flipping keep the layers.** Programs (Xviewer, Gwenview) hand the codec a flat
+> picture that no longer has layers. But the codec remembers recently opened multi-layer files:
+> if the picture being saved is a rotation or flip of such a file (checked pixel by pixel), every
+> layer is rotated and the file is written with all layers, names, visibility, opacity and blend
+> modes.
+>
+> **Edits are saved on a separate layer.** If something was drawn, written or painted over in a
+> program (the size did not change), all layers of the file stay as they were and the changed
+> pixels are written as a new top layer "Edits"; a notification "changes saved on a new layer"
+> appears. Saving again updates that same layer instead of adding another one. The only change
+> that cannot be stored this way is one that makes the picture more transparent (erasing an
+> opaque area): then the file is saved as a single layer and a warning "Paint.NET layers were
+> merged" appears.
+>
+> **Drawing** opens .pdn through the codec but saves files with an extension it does not know as
+> PNG, bypassing the codec. Drawing itself is not modified: the codec runs inside its process,
+> remembers the multi-layer file that was opened and, **when Drawing exits**, rewrites the PNG it
+> saved back into .pdn: the original layers plus the changes on an "Edits" layer. While Drawing is
+> open the file contains PNG (it still opens wherever the codec is installed). Not covered: "Save
+> as" under a new .pdn name (the codec does not know that path) and Drawing crashing.
+> To disable: environment variable `PDN_NO_REPAIR=1`.
 
 ## Installation
 
-### Linux Mint 22, Ubuntu 24.04 (prebuilt packages)
+### Linux Mint 22, Ubuntu 24.04 (prebuilt package, one file)
+
+Download `pdn-codec_1.1.0_amd64.deb` and run (or double-click the file):
 
 ```sh
-sudo apt install ./pdn-codec_1.1.0_amd64.deb ./qt6-image-formats-plugin-pdn_1.1.0_amd64.deb \
-                 ./glycin-loaders-pdn_1.1.0_amd64.deb
+sudo apt install ~/Downloads/pdn-codec_1.1.0_amd64.deb
 ```
 
-The Qt 5 package (`qt5-image-formats-plugin-pdn`) is only needed for Qt 5 programs.
+Everything is in this one package: GTK (Xviewer, Thunar, Nemo, wallpapers), thumbnails, the file
+type, `pdn2png`/`png2pdn`, the Qt 6 and Qt 5 plugins (used when Qt is installed; Qt is not pulled
+in as a dependency) and the glycin loaders.
 Then **log out and log back in**: the desktop shell (wallpapers) and the file manager read the
-list of image formats only at startup. In Cinnamon you can simply press Ctrl+Alt+Esc.
+list of image formats only at startup (Cinnamon: Ctrl+Alt+Esc; Xfce: `thunar -q`,
+`xfdesktop --quit` and `xfdesktop &` again).
 
-Removal: `sudo apt remove pdn-codec qt6-image-formats-plugin-pdn glycin-loaders-pdn`.
+Removal: `sudo apt remove pdn-codec`.
+
+Build such a file yourself: `make deb` (output in `build/deb/`, needs the packages listed below).
+Split packages for Debian itself are in `debian/`.
 
 ### Arch Linux, Manjaro, EndeavourOS, CachyOS (prebuilt package, one file)
 
@@ -68,8 +92,7 @@ Building the .deb yourself (for example, for Linux Mint 21 / Ubuntu 22.04):
 ```sh
 sudo apt install build-essential debhelper cmake gettext pkgconf libgdk-pixbuf-2.0-dev \
                  zlib1g-dev qt6-base-dev qtbase5-dev
-make dist && tar xzf build/pdn-codec-1.1.0.tar.gz && cd pdn-codec-1.1.0
-DEB_BUILD_PROFILES=pkg.pdn-codec.noglycin dpkg-buildpackage -us -uc -b
+make deb                         # one package with everything: build/deb/pdn-codec_1.1.0_amd64.deb
 ```
 
 The glycin loaders need Rust 1.93 or newer (`sudo apt install rustc-1.97 cargo-1.97 libseccomp-dev`)
@@ -140,13 +163,23 @@ installing and removing the packages with apt, real user files in all paths
 Tested on EndeavourOS (Arch): gdk-pixbuf 2.44 (glycin-based build), Qt 5.15 and 6.11,
 KDE Plasma 6.7, GCC 16; building with `makepkg`, installing with pacman, Plasma wallpapers.
 
-**Not tested live**: the Xviewer, Nemo, Loupe, Gwenview and Dolphin windows themselves (their
-libraries and their own code were tested, not the program windows). Reading files from
+Tested live on Linux Mint 22.3 Xfce (the program windows, not just the libraries): installing the
+single `.deb` with apt; thumbnails in Thunar (tumbler); Thunar "Properties → Image" shows the
+resolution; Xviewer opens .pdn, rotates and saves it with all layers; damaged files give a clear
+error instead of a crash; desktop wallpaper from .pdn via Thunar and Xviewer; the "layers were
+merged" notification in xfce4-notifyd. Drawing 1.0.2 (Drawing itself unmodified): open, draw,
+save, close (Ctrl+Q and Alt+F4), two sessions in a row: the file is .pdn again, the 9 original
+layers untouched, both edits on one "Edits" layer.
+
+**Not tested live**: the Nemo, Loupe, Gwenview and Dolphin windows (their libraries and their own
+code were tested, not the program windows). Reading files from
 Paint.NET 5.x (tested were 3.5, 3.36 and 4.19; writing follows the Paint.NET 5.1 format, but
 opening the result in Paint.NET itself has not been checked). Packages other than .deb, .rpm and
 Arch: see `packaging/README.md`.
 
-**Limitations**: saving produces one layer; metadata other than resolution, and color profiles,
+**Limitations**: layers are kept on rotating, flipping and same-size edits (edits go to a separate
+layer); cropping, resizing or erasing to transparency saves one layer; if the merged picture is symmetric (e.g. a single colour), the rotation of hidden layers may be
+guessed wrong; metadata other than resolution, and color profiles,
 are not carried over; images up to 65535 pixels per side.
 
 ## License

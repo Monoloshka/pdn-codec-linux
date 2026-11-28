@@ -24,6 +24,8 @@ int main(int argc, char **argv)
             size_t len = (size_t)((uint64_t)n * (uint64_t)i / 400);
             PdnStatus st = pdn_decode(orig, len, &img, err, sizeof err);
             total++; if (st == PDN_OK) { ok++; pdn_image_free(&img); }
+            PdnDocument doc;
+            if (i % 8 == 0 && pdn_decode_document(orig, len, &doc, err, sizeof err) == PDN_OK) pdn_document_free(&doc);
         }
         /* порча случайных байтов (чаще в начале - там структура) */
         for (int i = 0; i < iters; i++) {
@@ -35,6 +37,14 @@ int main(int argc, char **argv)
             }
             PdnStatus st = pdn_decode(buf, (size_t)n, &img, err, sizeof err);
             total++; if (st == PDN_OK) { ok++; pdn_image_free(&img); }
+            /* то же для чтения всех слоёв (поворот без потери слоёв) */
+            if (i % 4 == 0) {
+                PdnDocument doc;
+                if (pdn_decode_document(buf, (size_t)n, &doc, err, sizeof err) == PDN_OK) {
+                    pdn_document_transform(&doc, (PdnTransform)(1 + i % 7));
+                    pdn_document_free(&doc);
+                }
+            }
         }
         free(orig); free(buf);
         printf("%-40s обработан\n", argv[a]);

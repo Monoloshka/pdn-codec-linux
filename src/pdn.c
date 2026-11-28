@@ -977,20 +977,63 @@ typedef struct {
     uint8_t    *buf;      /* распакованные пиксели слоя (BGRA) */
 } LayerRef;
 
+/* Пиксели слоя -> буфер BGRA размером с документ (лишнее обрезается, недостающее прозрачно). */
+static uint8_t *layer_to_doc(const LayerRef *L, uint32_t W, uint32_t H)
+{
+    uint8_t *d = calloc((size_t)W * H * 4, 1);
+    if (!d) return NULL;
+    uint32_t w = L->w < W ? L->w : W, h = L->h < H ? L->h : H;
+    for (uint32_t y = 0; y < h; y++) {
+        const uint8_t *s = L->buf + (size_t)y * L->stride;
+        uint8_t *o = d + (size_t)y * W * 4;
+        if (L->bpp == 4) memcpy(o, s, (size_t)w * 4);
+        else for (uint32_t x = 0; x < w; x++, s += 3, o += 4) { o[0] = s[0]; o[1] = s[1]; o[2] = s[2]; o[3] = 255; }
+    }
+    return d;
+}
+
+static PdnStatus decode_impl(const uint8_t *data, size_t size, PdnImage *out, PdnDocument *docout,
+                             char *err, size_t errlen, const uint8_t *layer_mask, int n_mask);
+
 PdnStatus pdn_decode(const uint8_t *data, size_t size, PdnImage *out, char *err, size_t errlen)
 {
-    return pdn_decode_ex(data, size, out, err, errlen, NULL, 0);
+    return decode_impl(data, size, out, NULL, err, errlen, NULL, 0);
 }
 
 PdnStatus pdn_decode_ex(const uint8_t *data, size_t size, PdnImage *out, char *err, size_t errlen,
                         const uint8_t *layer_mask, int n_mask)
+{
+    return decode_impl(data, size, out, NULL, err, errlen, layer_mask, n_mask);
+}
+
+PdnStatus pdn_decode_document(const uint8_t *data, size_t size, PdnDocument *doc, char *err, size_t errlen)
+{
+    return decode_impl(data, size, NULL, doc, err, errlen, NULL, 0);
+}
+
+void pdn_document_free(PdnDocument *doc)
+{
+    if (!doc) return;
+    for (int i = 0; doc->layers && i < doc->n_layers; i++) {
+        free(doc->layers[i].name);
+        free(doc->layers[i].bgra);
+    }
+    free(doc->layers);
+    memset(doc, 0, sizeof *doc);
+}
+
+/* Режим "весь документ" (docout != NULL): пиксели каждого слоя сохраняются, а не сводятся. */
+static PdnStatus decode_impl(const uint8_t *data, size_t size, PdnImage *out, PdnDocument *docout,
+                             char *err, size_t errlen, const uint8_t *layer_mask, int n_mask)
 {
     char dummy[4];
     if (!err || !errlen) { err = dummy; errlen = sizeof dummy; }
     char *volatile errv = err;
     const volatile size_t errlenv = errlen;
     err[0] = 0;
-    memset(out, 0, sizeof *out);
+    if (out) memset(out, 0, sizeof *out);
+    if (docout) memset(docout, 0, sizeof *docout);
+    PdnLayer *volatile dl = NULL;
 
     P p;
     memset(&p, 0, sizeof p);
@@ -1068,6 +1111,10 @@ PdnStatus pdn_decode_ex(const uint8_t *data, size_t size, PdnImage *out, char *e
 
     layers = calloc((size_t)nlayers, sizeof *layers);
     if (!layers) fail(&p, PDN_ERR_MEMORY, "out of memory");
+    if (docout) {
+        dl = calloc((size_t)nlayers, sizeof *dl);
+        if (!dl) fail(&p, PDN_ERR_MEMORY, "out of memory");
+    }
 
     for (int i = 0; i < nlayers; i++) {
         LayerRef *L = &layers[i];
@@ -1084,6 +1131,13 @@ PdnStatus pdn_decode_ex(const uint8_t *data, size_t size, PdnImage *out, char *e
             if (pv) props = deref(&p, *pv);
         }
         if (props) {
+            if (docout) {
+                const char *nm = as_str(&p, member(props, "name"));
+                if (nm) {
+                    dl[i].name = strdup(nm);
+                    if (!dl[i].name) fail(&p, PDN_ERR_MEMORY, "out of memory");
+                }
+            }
             const Value *vis = member(props, "visible");
             if (vis) L->visible = as_int(vis, 1) != 0;
             const Value *op = member(props, "opacity");
@@ -1121,13 +1175,22 @@ PdnStatus pdn_decode_ex(const uint8_t *data, size_t size, PdnImage *out, char *e
         L->block = blk;
         blk->owner = i;
         if (layer_mask) L->visible = i < n_mask && layer_mask[i] != 0;
-        L->needed = L->visible && L->opacity > 0;
+        L->needed = docout ? 1 : (L->visible && L->opacity > 0);
     }
+    if (docout)
+        for (int i = 0; i < nlayers; i++) {
+            dl[i].visible = layers[i].visible;
+            dl[i].opacity = layers[i].opacity;
+            dl[i].blend_mode = layers[i].mode;
+            if (!layers[i].block) layers[i].needed = 0;      /* слой без поверхности - пустой */
+        }
 
     /* --- накопитель результата --- */
     size_t acc_bytes = (size_t)W * (size_t)H * 4;
-    acc = calloc(acc_bytes, 1);
-    if (!acc) fail(&p, PDN_ERR_MEMORY, "out of memory for the image");
+    if (!docout) {
+        acc = calloc(acc_bytes, 1);
+        if (!acc) fail(&p, PDN_ERR_MEMORY, "out of memory for the image");
+    }
 
     /* --- пиксели: блоки идут в порядке появления в потоке --- */
     Tail tail = { stream, stream_len, p.pos };
@@ -1175,7 +1238,13 @@ PdnStatus pdn_decode_ex(const uint8_t *data, size_t size, PdnImage *out, char *e
         /* свести всё, что уже готово, строго снизу вверх */
         while (next < nlayers && (!layers[next].needed || layers[next].buf)) {
             LayerRef *C = &layers[next];
-            if (C->needed) {
+            if (C->needed && docout) {
+                dl[next].bgra = layer_to_doc(C, (uint32_t)W, (uint32_t)H);
+                if (!dl[next].bgra) fail(&p, PDN_ERR_MEMORY, "out of memory for a layer");
+                free(C->buf);
+                C->buf = NULL;
+                C->needed = 0;
+            } else if (C->needed) {
                 composite(acc, (uint32_t)W, (uint32_t)H, C->buf, C->stride, C->bpp, C->w, C->h, C->opacity, C->mode);
                 free(C->buf);
                 C->buf = NULL;
@@ -1188,11 +1257,28 @@ PdnStatus pdn_decode_ex(const uint8_t *data, size_t size, PdnImage *out, char *e
     while (next < nlayers) {
         if (layers[next].needed && !layers[next].buf)
             fail(&p, PDN_ERR_CORRUPT, "layer %d has no pixel data", next + 1);
-        if (layers[next].needed) {
+        if (layers[next].needed && !docout) {
             LayerRef *C = &layers[next];
             composite(acc, (uint32_t)W, (uint32_t)H, C->buf, C->stride, C->bpp, C->w, C->h, C->opacity, C->mode);
         }
         next++;
+    }
+
+    if (docout) {
+        /* пустые слои (без поверхности) - прозрачные */
+        for (int i = 0; i < nlayers; i++)
+            if (!dl[i].bgra) {
+                dl[i].bgra = calloc(acc_bytes, 1);
+                if (!dl[i].bgra) fail(&p, PDN_ERR_MEMORY, "out of memory for a layer");
+            }
+        docout->width = (uint32_t)W;
+        docout->height = (uint32_t)H;
+        docout->n_layers = nlayers;
+        read_dpi(&p, doc, &docout->dpi_x, &docout->dpi_y);
+        docout->layers = dl;
+        dl = NULL;
+        st = PDN_OK;
+        goto cleanup;
     }
 
     /* есть ли полупрозрачные пиксели */
@@ -1210,6 +1296,10 @@ PdnStatus pdn_decode_ex(const uint8_t *data, size_t size, PdnImage *out, char *e
     st = PDN_OK;
 
 cleanup:
+    if (dl) {
+        for (int i = 0; i < nlayers; i++) { free(dl[i].name); free(dl[i].bgra); }
+        free(dl);
+    }
     if (layers) {
         for (int i = 0; i < nlayers; i++) free(layers[i].buf);
         free(layers);
@@ -1222,4 +1312,86 @@ cleanup:
     map_free(&p.objs);
     map_free(&p.classes);
     return st;
+}
+
+/* ---------- документ: сведение, повороты и отражения ---------- */
+
+PdnStatus pdn_document_flatten(const PdnDocument *doc, uint8_t **rgba, int *has_alpha)
+{
+    *rgba = NULL;
+    if (!doc || !doc->width || !doc->height) return PDN_ERR_CORRUPT;
+    size_t n = (size_t)doc->width * doc->height * 4;
+    uint8_t *acc = calloc(n, 1);
+    if (!acc) return PDN_ERR_MEMORY;
+    for (int i = 0; i < doc->n_layers; i++) {
+        const PdnLayer *L = &doc->layers[i];
+        if (!L->visible || L->opacity <= 0 || !L->bgra) continue;
+        int mode = L->blend_mode >= 0 && L->blend_mode < BM_COUNT ? L->blend_mode : BM_NORMAL;
+        composite(acc, doc->width, doc->height, L->bgra, (size_t)doc->width * 4, 4,
+                  doc->width, doc->height, L->opacity > 255 ? 255 : L->opacity, mode);
+    }
+    if (has_alpha) {
+        *has_alpha = 0;
+        for (size_t i = 3; i < n; i += 4)
+            if (acc[i] != 255) { *has_alpha = 1; break; }
+    }
+    *rgba = acc;
+    return PDN_OK;
+}
+
+static int transform_swaps(PdnTransform t)
+{
+    return t == PDN_TRANSFORM_ROT90 || t == PDN_TRANSFORM_ROT270 ||
+           t == PDN_TRANSFORM_TRANSPOSE || t == PDN_TRANSFORM_TRANSVERSE;
+}
+
+void pdn_transform_source(PdnTransform t, uint32_t w, uint32_t h, uint32_t x, uint32_t y,
+                          uint32_t *sx, uint32_t *sy)
+{
+    switch (t) {
+    case PDN_TRANSFORM_ROT90:      *sx = y;         *sy = h - 1 - x; break;
+    case PDN_TRANSFORM_ROT180:     *sx = w - 1 - x; *sy = h - 1 - y; break;
+    case PDN_TRANSFORM_ROT270:     *sx = w - 1 - y; *sy = x;         break;
+    case PDN_TRANSFORM_FLIP_H:     *sx = w - 1 - x; *sy = y;         break;
+    case PDN_TRANSFORM_FLIP_V:     *sx = x;         *sy = h - 1 - y; break;
+    case PDN_TRANSFORM_TRANSPOSE:  *sx = y;         *sy = x;         break;
+    case PDN_TRANSFORM_TRANSVERSE: *sx = w - 1 - y; *sy = h - 1 - x; break;
+    default:                       *sx = x;         *sy = y;         break;
+    }
+}
+
+PdnStatus pdn_document_transform(PdnDocument *doc, PdnTransform t)
+{
+    if (!doc || t <= PDN_TRANSFORM_NONE || t >= PDN_TRANSFORM_COUNT) return PDN_OK;
+    uint32_t w = doc->width, h = doc->height;
+    int sw = transform_swaps(t);
+    uint32_t ow = sw ? h : w, oh = sw ? w : h;
+    size_t n = (size_t)w * h * 4;
+    uint8_t **res = calloc((size_t)doc->n_layers, sizeof *res);
+    if (!res) return PDN_ERR_MEMORY;
+    for (int i = 0; i < doc->n_layers; i++) {
+        res[i] = malloc(n ? n : 1);
+        if (!res[i]) {
+            for (int j = 0; j < i; j++) free(res[j]);
+            free(res);
+            return PDN_ERR_MEMORY;
+        }
+        const uint32_t *src = (const uint32_t *)(const void *)doc->layers[i].bgra;
+        uint32_t *dst = (uint32_t *)(void *)res[i];
+        for (uint32_t y = 0; y < oh; y++)
+            for (uint32_t x = 0; x < ow; x++) {
+                uint32_t sx, sy;
+                pdn_transform_source(t, w, h, x, y, &sx, &sy);
+                dst[(size_t)y * ow + x] = src[(size_t)sy * w + sx];
+            }
+    }
+    for (int i = 0; i < doc->n_layers; i++) {
+        free(doc->layers[i].bgra);
+        doc->layers[i].bgra = res[i];
+    }
+    free(res);
+    doc->width = ow;
+    doc->height = oh;
+    if (sw) { double d = doc->dpi_x; doc->dpi_x = doc->dpi_y; doc->dpi_y = d; }
+    return PDN_OK;
 }

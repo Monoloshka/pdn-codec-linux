@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+# Уже запущенные программы (оболочка рабочего стола, файловый менеджер) читают список форматов
+# картинок только при старте.
+if [ "$1" = configure ]; then
+    echo ">>> pdn-codec: чтобы .pdn появился в обоях и файловых менеджерах, выйдите из сеанса"
+    echo ">>> и войдите снова (Cinnamon: Ctrl+Alt+Esc; Xfce: xfdesktop --quit; xfdesktop & thunar -q)."
+fi
+#DEBHELPER#
+exit 0

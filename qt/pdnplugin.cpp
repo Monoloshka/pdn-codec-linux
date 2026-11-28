@@ -13,9 +13,54 @@
 #include <QIODevice>
 #include <QSize>
 #include <QVariant>
+#include <QtGlobal>
+#ifdef PDN_HAVE_QTDBUS
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QVariantMap>
+#endif
 
 extern "C" {
 #include "../src/pdn.h"
+#include "../src/pdn_keep.h"
+#include "../src/pdn-i18n.h"
+}
+
+/* Уведомление рабочего стола (то же, что в модуле gdk-pixbuf). */
+static void desktopNotify(const char *icon, const QString &summary, const QString &body, bool warn)
+{
+    if (warn) qWarning("%s: %s", qUtf8Printable(summary), qUtf8Printable(body));
+    else qInfo("%s: %s", qUtf8Printable(summary), qUtf8Printable(body));
+#ifdef PDN_HAVE_QTDBUS
+    if (qEnvironmentVariableIsSet("PDN_NO_NOTIFY")) return;
+    QDBusMessage m = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.Notifications"),
+        QStringLiteral("/org/freedesktop/Notifications"), QStringLiteral("org.freedesktop.Notifications"),
+        QStringLiteral("Notify"));
+    QVariantMap hints;
+    hints.insert(QStringLiteral("urgency"), QVariant::fromValue(uchar(warn ? 1 : 0)));
+    m << QStringLiteral("pdn-codec") << uint(0) << QString::fromLatin1(icon) << summary << body
+      << QStringList() << hints << int(warn ? 15000 : 8000);
+    QDBusConnection::sessionBus().call(m, QDBus::Block, 2000);
+#else
+    Q_UNUSED(icon);
+#endif
+}
+
+static void notifyLayersLost(int nLayers)
+{
+    desktopNotify("dialog-warning", QString::fromUtf8(_("Paint.NET layers were merged")),
+        QString::asprintf(_("The changes could not be stored as a separate layer (part of the image was "
+                            "made more transparent), so the image was saved as a single layer. The %d "
+                            "layers of the original file were merged into one and can no longer be "
+                            "edited separately."), nLayers), true);
+}
+
+static void notifyEditsLayer(int nLayers, const char *layerName)
+{
+    desktopNotify("dialog-information", QString::fromUtf8(_("Paint.NET: changes saved on a new layer")),
+        QString::asprintf(_("The %d layers of the file were kept, and the changes were saved as a "
+                            "separate top layer \"%s\". It can be edited, hidden or deleted in Paint.NET."),
+                          nLayers, layerName), false);
 }
 
 class PdnHandler : public QImageIOHandler
@@ -59,6 +104,10 @@ public:
                 for (int x = 0; x < w; ++x, s += 4, d += 3) { d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; }
             }
         }
+        /* многослойный файл: запомнить, чтобы поворот/отражение сохранили слои (pdn_keep.c) */
+        if (img.n_layers > 1)
+            pdn_keep_remember(reinterpret_cast<const uint8_t *>(data.constData()), size_t(data.size()),
+                              img.rgba, img.width, img.height, img.n_layers);
         if (img.dpi_x > 0 && img.dpi_y > 0) {          /* как QImage у PNG/JPEG */
             out.setDotsPerMeterX(int(img.dpi_x / 0.0254 + 0.5));
             out.setDotsPerMeterY(int(img.dpi_y / 0.0254 + 0.5));
@@ -89,9 +138,17 @@ public:
         uint8_t *out = nullptr;
         size_t outLen = 0;
         char err[256];
-        if (pdn_encode(reinterpret_cast<const uint8_t *>(rgba.constData()), uint32_t(w), uint32_t(h),
-                       &opts, &out, &outLen, err, sizeof err) != PDN_OK)
-            return false;
+        int nLayers = 0;
+        const char *editName = _("Edits");
+        const PdnKeepResult kr = pdn_keep_encode(reinterpret_cast<const uint8_t *>(rgba.constData()),
+                                                 uint32_t(w), uint32_t(h), &opts, editName, &out, &outLen, &nLayers);
+        if (kr == PDN_KEEP_SAVED_EDITS) notifyEditsLayer(nLayers, editName);
+        if (kr != PDN_KEEP_SAVED && kr != PDN_KEEP_SAVED_EDITS) {
+            if (pdn_encode(reinterpret_cast<const uint8_t *>(rgba.constData()), uint32_t(w), uint32_t(h),
+                           &opts, &out, &outLen, err, sizeof err) != PDN_OK)
+                return false;
+            if (kr == PDN_KEEP_LAYERS_LOST) notifyLayersLost(nLayers);
+        }
         const bool ok = dev->write(reinterpret_cast<const char *>(out), qint64(outLen)) == qint64(outLen);
         free(out);
         return ok;

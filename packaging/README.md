@@ -18,7 +18,7 @@
 
 | Формат | Дистрибутивы | Файл | Проверка |
 |---|---|---|---|
-| **.deb** | Debian, Ubuntu, **Linux Mint**, Pop!_OS, Zorin, elementary | `../debian/` | **Собран, установлен через apt, проверен и удалён.** lintian без ошибок. |
+| **.deb** | Debian, Ubuntu, **Linux Mint**, Pop!_OS, Zorin, elementary | `deb-single/` (один файл, `make deb`), `../debian/` (по частям) | **Оба собраны, установлены через apt, проверены и удалены.** Единый пакет проверен в Linux Mint 22.3 Xfce. |
 | **.rpm** | Fedora, openSUSE, RHEL/Alma/Rocky, Mageia | `rpm/pdn-codec.spec` | **Собран** rpmbuild (на Ubuntu), rpmlint без ошибок. Не устанавливался на Fedora. |
 | **.pkg.tar.zst** | Arch, Manjaro, EndeavourOS | `arch/PKGBUILD-single` (один файл, `make arch`), `arch/PKGBUILD` (по частям, для AUR) | **Оба собраны makepkg и установлены pacman на EndeavourOS**, обои Plasma 6 работают. Часть glycin не собиралась (не было Rust). |
 | **.apk** | Alpine, postmarketOS | `alpine/APKBUILD` | Только проверка синтаксиса. |

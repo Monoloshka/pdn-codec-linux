@@ -1,0 +1,37 @@
+Source: pdn-codec
+Section: graphics
+Priority: optional
+Maintainer: pdn-codec contributors <pdn-codec@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               gettext,
+               libgdk-pixbuf-2.0-dev,
+               pkgconf | pkg-config,
+               qt6-base-dev,
+               qtbase5-dev,
+               zlib1g-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: pdn-codec
+Architecture: any
+Depends: shared-mime-info, ${misc:Depends}, ${shlibs:Depends}
+Suggests: libqt6gui6 | libqt5gui5
+Provides: qt6-image-formats-plugin-pdn, qt5-image-formats-plugin-pdn, glycin-loaders-pdn
+Conflicts: qt6-image-formats-plugin-pdn, qt5-image-formats-plugin-pdn, glycin-loaders-pdn
+Replaces: qt6-image-formats-plugin-pdn, qt5-image-formats-plugin-pdn, glycin-loaders-pdn
+Description: Paint.NET image (.pdn) support for the whole desktop (all in one)
+ Lets programs open, save and preview Paint.NET images (.pdn) like PNG or JPEG.
+ Everything is in this one package:
+  * gdk-pixbuf loader: Xviewer, Eye of GNOME, gThumb, Ristretto, file managers
+    (Nemo, Nautilus, Thunar, Caja) and desktop wallpaper (Cinnamon, GNOME,
+    MATE, Xfce); reads all layers with the 14 Paint.NET blend modes, saves
+    .pdn files;
+  * thumbnailer for file managers;
+  * the image/x-paintnet MIME type and the pdn2png / png2pdn converters;
+  * Qt 6 and Qt 5 image format plugins (KDE, LXQt, qimgv), used only when Qt
+    is installed - Qt is not pulled in as a dependency;
+  * glycin loaders for GNOME Image Viewer (Loupe), when built with Rust.
+ .
+ Rotating or flipping a multi-layer file in a viewer keeps its layers. Any
+ other change is saved as a single layer, and a desktop notification says so.

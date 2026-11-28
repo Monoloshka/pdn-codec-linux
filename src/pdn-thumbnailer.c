@@ -226,17 +226,35 @@ int main(int argc, char **argv)
     g_object_unref(f);
 
     const uint8_t *data = (const uint8_t *)contents;
+    GdkPixbuf *pb = NULL;
     if (!pdn_is_pdn(data, length)) {
-        /* TRANSLATORS: %1$s - program name, %2$s - file name */
-        fprintf(stderr, _("%s: %s is not a Paint.NET file\n"), prog, in);
-        return 1;
+        /* миниатюра файла .pdn, внутри которого другой формат (PNG, JPEG ...): файловый менеджер
+         * выбрал нас по расширению, а картинку покажет модуль настоящего формата */
+        if (!is_pdn2png && size > 0) {
+            GdkPixbufLoader *l = gdk_pixbuf_loader_new();
+            if (gdk_pixbuf_loader_write(l, (const guchar *)contents, length, NULL) && gdk_pixbuf_loader_close(l, NULL)) {
+                GdkPixbuf *p = gdk_pixbuf_loader_get_pixbuf(l);
+                if (p) pb = g_object_ref(p);
+            } else {
+                gdk_pixbuf_loader_close(l, NULL);
+            }
+            g_object_unref(l);
+        }
+        if (!pb) {
+            /* TRANSLATORS: %1$s - program name, %2$s - file name */
+            fprintf(stderr, _("%s: %s is not a Paint.NET file\n"), prog, in);
+            return 1;
+        }
+        g_free(contents);
+        contents = NULL;
+        length = 0;
+        data = NULL;
     }
 
-    GdkPixbuf *pb = NULL;
     uint8_t *tpng = NULL;
     size_t tlen = 0;
     double dpi_x = 0, dpi_y = 0;
-    int have_thumb = pdn_embedded_thumbnail(data, length, &tpng, &tlen) == PDN_OK;
+    int have_thumb = data && pdn_embedded_thumbnail(data, length, &tpng, &tlen) == PDN_OK;
 
     /* 1. встроенная миниатюра - если просят маленькую */
     if (have_thumb && !force_full && size > 0) {

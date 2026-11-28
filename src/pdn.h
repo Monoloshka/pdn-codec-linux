@@ -69,6 +69,58 @@ PdnStatus pdn_encode(const uint8_t *rgba, uint32_t width, uint32_t height,
                      const PdnEncodeOptions *opts,
                      uint8_t **out_data, size_t *out_len, char *err, size_t errlen);
 
+/* ---------- документ со слоями (для поворота и отражения без потери слоёв) ---------- */
+
+typedef struct {
+    char    *name;          /* имя слоя (UTF-8) или NULL */
+    int      visible;       /* 0/1 */
+    int      opacity;       /* 0..255 */
+    int      blend_mode;    /* 0..13: Normal, Multiply, Additive, ColorBurn, ColorDodge, Reflect, Glow,
+                               Overlay, Difference, Negation, Lighten, Darken, Screen, Xor */
+    uint8_t *bgra;          /* width*height*4, BGRA с прямой альфой, как в файле */
+} PdnLayer;
+
+typedef struct {
+    uint32_t  width, height;
+    double    dpi_x, dpi_y; /* 0 - не указано */
+    int       n_layers;
+    PdnLayer *layers;       /* снизу вверх */
+} PdnDocument;
+
+/* Повороты и отражения - те же, что делают просмотрщики (без пересчёта пикселей). */
+typedef enum {
+    PDN_TRANSFORM_NONE = 0,
+    PDN_TRANSFORM_ROT90,       /* по часовой стрелке */
+    PDN_TRANSFORM_ROT180,
+    PDN_TRANSFORM_ROT270,      /* против часовой стрелки */
+    PDN_TRANSFORM_FLIP_H,      /* зеркально слева направо */
+    PDN_TRANSFORM_FLIP_V,      /* зеркально сверху вниз */
+    PDN_TRANSFORM_TRANSPOSE,   /* отражение по главной диагонали */
+    PDN_TRANSFORM_TRANSVERSE,  /* отражение по побочной диагонали */
+    PDN_TRANSFORM_COUNT
+} PdnTransform;
+
+/* Прочитать все слои со свойствами. Освободить через pdn_document_free(). */
+PdnStatus pdn_decode_document(const uint8_t *data, size_t size, PdnDocument *doc,
+                              char *err, size_t errlen);
+void pdn_document_free(PdnDocument *doc);
+
+/* Повернуть или отразить все слои на месте (ширина и высота, разрешение меняются местами при
+ * повороте на 90/270). */
+PdnStatus pdn_document_transform(PdnDocument *doc, PdnTransform t);
+
+/* Свести слои документа в RGBA (как pdn_decode). *rgba освободить через free(). */
+PdnStatus pdn_document_flatten(const PdnDocument *doc, uint8_t **rgba, int *has_alpha);
+
+/* Записать многослойный документ (слои, имена, видимость, непрозрачность, режимы наложения).
+ * Разрешение берётся из opts, если задано, иначе из документа. */
+PdnStatus pdn_encode_document(const PdnDocument *doc, const PdnEncodeOptions *opts,
+                              uint8_t **out_data, size_t *out_len, char *err, size_t errlen);
+
+/* Пиксель (x, y) результата преобразования t берётся из точки (*sx, *sy) исходника w x h. */
+void pdn_transform_source(PdnTransform t, uint32_t w, uint32_t h, uint32_t x, uint32_t y,
+                          uint32_t *sx, uint32_t *sy);
+
 /* Только из XML-заголовка (быстро, без разбора слоёв). */
 PdnStatus pdn_header_info(const uint8_t *data, size_t size,
                           uint32_t *width, uint32_t *height, int *layers);

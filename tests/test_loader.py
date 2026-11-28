@@ -13,7 +13,8 @@ query = subprocess.run(["pkg-config", "--variable=gdk_pixbuf_query_loaders", "gd
 moddir = subprocess.run(["pkg-config", "--variable=gdk_pixbuf_moduledir", "gdk-pixbuf-2.0"],
                         capture_output=True, text=True).stdout.strip()
 import glob
-mods = [MODULE] + sorted(glob.glob(os.path.join(moddir, "*.so")))
+# установленный в систему модуль pdn не берём: проверяется именно собранный
+mods = [MODULE] + [m for m in sorted(glob.glob(os.path.join(moddir, "*.so"))) if "pdn" not in os.path.basename(m)]
 cache = subprocess.run([query] + mods, capture_output=True, text=True).stdout
 tmp = tempfile.NamedTemporaryFile("w", suffix=".cache", delete=False)
 tmp.write(cache); tmp.close()
@@ -68,6 +69,23 @@ for i in range(0, len(data), 4096):
     ld.write(data[i:i + 4096])
 ld.close()
 check("PixbufLoader по кускам по 4 КБ", ld.get_pixbuf().get_width() == 800)
+
+# файл .pdn, внутри которого PNG: программы (Xviewer, Thunar/tumbler) выбирают модуль по типу
+# из расширения, а модуль pdn передаёт данные модулю PNG
+png = open(os.path.join(HERE, "data", "flattenNormalTest.png"), "rb").read()
+ld = GdkPixbuf.PixbufLoader.new_with_mime_type("image/x-paintnet")
+ld.write(png); ld.close()
+check("PNG под именем .pdn открывается", ld.get_pixbuf() is not None and ld.get_pixbuf().get_width() == 800)
+ld = GdkPixbuf.PixbufLoader.new_with_mime_type("image/x-paintnet")
+ld.set_size(80, 60)
+ld.write(png); ld.close()
+check("PNG под именем .pdn: миниатюра", ld.get_pixbuf().get_width() == 80)
+try:
+    ld = GdkPixbuf.PixbufLoader.new_with_mime_type("image/x-paintnet")
+    ld.write(b"garbage" * 100); ld.close()
+    check("мусор под именем .pdn отклоняется", False)
+except GLib.Error:
+    check("мусор под именем .pdn отклоняется", True)
 
 # битый файл -> понятная ошибка, а не падение
 try:

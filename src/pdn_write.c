@@ -6,8 +6,9 @@
  * (Document, LayerList, BitmapLayer, Surface, MemoryBlock ...), те же идентификаторы
  * объектов, пиксели BGRA после MessageEnd кусками по 256 КБ в gzip.
  *
- * Важно: gdk-pixbuf и Qt отдают на сохранение единую картинку без слоёв. Поэтому
- * результат всегда однослойный (слой "Background"). Слои исходного файла не сохраняются.
+ * pdn_encode() пишет один слой (gdk-pixbuf и Qt отдают на сохранение плоскую картинку),
+ * pdn_encode_document() - документ со всеми слоями (так сохраняется повёрнутый многослойный файл,
+ * см. pdn_keep.c).
  *
  * SPDX-License-Identifier: Zlib
  */
@@ -262,9 +263,16 @@ static void set_err(char *err, size_t errlen, const char *fmt, ...)
     va_end(ap);
 }
 
-PdnStatus pdn_encode(const uint8_t *rgba, uint32_t width, uint32_t height,
-                     const PdnEncodeOptions *opts,
-                     uint8_t **out_data, size_t *out_len, char *err, size_t errlen)
+static const char *const BLEND_NAMES[14] = {
+    "Normal", "Multiply", "Additive", "ColorBurn", "ColorDodge", "Reflect", "Glow",
+    "Overlay", "Difference", "Negation", "Lighten", "Darken", "Screen", "Xor"
+};
+
+/* Общая запись. layers[i].bgra - пиксели слоя: BGRA, а если src_rgba - RGBA (так приходит
+ * плоская картинка от gdk-pixbuf и Qt). rgba - сведённое изображение для миниатюры. */
+static PdnStatus encode_impl(uint32_t width, uint32_t height, int count, const PdnLayer *layers,
+                             int src_rgba, const uint8_t *rgba, const PdnEncodeOptions *opts,
+                             uint8_t **out_data, size_t *out_len, char *err, size_t errlen)
 {
     char dummy[4];
     if (!err || !errlen) { err = dummy; errlen = sizeof dummy; }
@@ -272,6 +280,10 @@ PdnStatus pdn_encode(const uint8_t *rgba, uint32_t width, uint32_t height,
     *out_data = NULL;
     *out_len = 0;
 
+    if (count < 1 || count > 4096) {
+        set_err(err, errlen, "could not write the file");
+        return PDN_ERR_UNSUPPORTED;
+    }
     if (!rgba || width == 0 || height == 0 || width > MAX_SIDE || height > MAX_SIDE ||
         (uint64_t)width * height > MAX_PIXELS) {
         set_err(err, errlen, "image is too large to save as Paint.NET (at most 65535 px per side)");
@@ -285,6 +297,8 @@ PdnStatus pdn_encode(const uint8_t *rgba, uint32_t width, uint32_t height,
     int level = opts && opts->compression >= 0 && opts->compression <= 9 ? opts->compression : 6;
 
     PdnStatus st = PDN_ERR_MEMORY;
+    typedef struct { int layer, bitmapProps, surface, props, blendOp, block; } Ids;
+    Ids *ids = NULL;
     Buf nrbf = {0}, png = {0}, pix = {0}, file = {0};
     uint8_t *thumb = NULL, *scratch = NULL;
     char *thumb_b64 = NULL, *xml_text = NULL;
@@ -312,12 +326,16 @@ PdnStatus pdn_encode(const uint8_t *rgba, uint32_t width, uint32_t height,
         if (!ok) goto done;
     }
 
-    /* --- идентификаторы объектов (как у Kaint для одного слоя) --- */
+    /* --- идентификаторы объектов (как у Paint.NET и Kaint) --- */
     int next = 1;
     const int docId = next++, dataId = next++, listId = next++, versionId = next++, metaId = next++,
               itemsId = next++, coreId = next++;
-    const int layerId = next++, bitmapPropsId = next++, surfaceId = next++, propsId = next++,
-              blendOpId = next++, blockId = next++;
+    ids = calloc((size_t)count, sizeof *ids);
+    if (!ids) goto done;
+    for (int i = 0; i < count; i++) {
+        ids[i].layer = next++; ids[i].bitmapProps = next++; ids[i].surface = next++;
+        ids[i].props = next++; ids[i].blendOp = next++; ids[i].block = next++;
+    }
     const int emptyMetaId = next++;
     int structId = -1;
 
@@ -357,8 +375,8 @@ PdnStatus pdn_encode(const uint8_t *rgba, uint32_t width, uint32_t height,
         rec_class(w, listId, "PaintDotNet.LayerList", m, 4, dataId);
         rec_ref(w, docId);
         rec_ref(w, itemsId);
-        b_i32(w, 1);
-        b_i32(w, 1);
+        b_i32(w, count);
+        b_i32(w, count);
     }
     /* System.Version */
     {
@@ -386,113 +404,158 @@ PdnStatus pdn_encode(const uint8_t *rgba, uint32_t width, uint32_t height,
             rec_string(w, next++, kv_values[i]);
         }
     }
-    /* массив слоёв */
-    b_u8(w, 16); b_i32(w, itemsId); b_i32(w, 1);
-    rec_ref(w, layerId);
+    /* массив слоёв (снизу вверх) */
+    b_u8(w, 16); b_i32(w, itemsId); b_i32(w, count);
+    for (int i = 0; i < count; i++) rec_ref(w, ids[i].layer);
     rec_library(w, coreId, coreLib);
 
     /* BitmapLayer */
-    {
-        Member m[] = {
-            { "properties", B_CLASS, 0, "PaintDotNet.BitmapLayer+BitmapLayerProperties", dataId },
-            { "surface", B_CLASS, 0, "PaintDotNet.Surface", coreId },
-            { "Layer+isDisposed", B_PRIM, P_BOOL, NULL, 0 },
-            { "Layer+width", B_PRIM, P_INT32, NULL, 0 },
-            { "Layer+height", B_PRIM, P_INT32, NULL, 0 },
-            { "Layer+properties", B_CLASS, 0, "PaintDotNet.Layer+LayerProperties", dataId } };
-        rec_class(w, layerId, "PaintDotNet.BitmapLayer", m, 6, dataId);
-        rec_ref(w, bitmapPropsId);
-        rec_ref(w, surfaceId);
+    for (int i = 0; i < count; i++) {
+        if (i == 0) {
+            Member m[] = {
+                { "properties", B_CLASS, 0, "PaintDotNet.BitmapLayer+BitmapLayerProperties", dataId },
+                { "surface", B_CLASS, 0, "PaintDotNet.Surface", coreId },
+                { "Layer+isDisposed", B_PRIM, P_BOOL, NULL, 0 },
+                { "Layer+width", B_PRIM, P_INT32, NULL, 0 },
+                { "Layer+height", B_PRIM, P_INT32, NULL, 0 },
+                { "Layer+properties", B_CLASS, 0, "PaintDotNet.Layer+LayerProperties", dataId } };
+            rec_class(w, ids[0].layer, "PaintDotNet.BitmapLayer", m, 6, dataId);
+        } else {
+            rec_class_id(w, ids[i].layer, ids[0].layer);
+        }
+        rec_ref(w, ids[i].bitmapProps);
+        rec_ref(w, ids[i].surface);
         b_u8(w, 0);
         b_i32(w, (int32_t)width);
         b_i32(w, (int32_t)height);
-        rec_ref(w, propsId);
+        rec_ref(w, ids[i].props);
     }
-    /* BitmapLayerProperties -> blendOp */
-    {
-        Member m[] = { { "blendOp", B_CLASS, 0, "PaintDotNet.UserBlendOps+NormalBlendOp", dataId } };
-        rec_class(w, bitmapPropsId, "PaintDotNet.BitmapLayer+BitmapLayerProperties", m, 1, dataId);
-        rec_ref(w, blendOpId);
-    }
-    /* Surface */
-    {
-        Member m[] = {
-            { "width", B_PRIM, P_INT32, NULL, 0 }, { "height", B_PRIM, P_INT32, NULL, 0 },
-            { "stride", B_PRIM, P_INT32, NULL, 0 },
-            { "scan0", B_CLASS, 0, "PaintDotNet.MemoryBlock", coreId } };
-        rec_class(w, surfaceId, "PaintDotNet.Surface", m, 4, coreId);
+    /* свойства слоёв: старая операция наложения, поверхность, LayerProperties */
+    int bpMeta[14] = {0}, boMeta[14] = {0}, blendMeta = 0, memMeta = 0;
+    for (int i = 0; i < count; i++) {
+        const PdnLayer *L = &layers[i];
+        int mode = L->blend_mode >= 0 && L->blend_mode < 14 ? L->blend_mode : 0;
+        char blendClass[64];
+        snprintf(blendClass, sizeof blendClass, "PaintDotNet.UserBlendOps+%sBlendOp", BLEND_NAMES[mode]);
+        /* тип члена blendOp записан в определении класса, поэтому по определению на каждый режим */
+        if (bpMeta[mode]) {
+            rec_class_id(w, ids[i].bitmapProps, bpMeta[mode]);
+        } else {
+            Member m[] = { { "blendOp", B_CLASS, 0, blendClass, dataId } };
+            rec_class(w, ids[i].bitmapProps, "PaintDotNet.BitmapLayer+BitmapLayerProperties", m, 1, dataId);
+            bpMeta[mode] = ids[i].bitmapProps;
+        }
+        rec_ref(w, ids[i].blendOp);
+        if (i == 0) {
+            Member m[] = {
+                { "width", B_PRIM, P_INT32, NULL, 0 }, { "height", B_PRIM, P_INT32, NULL, 0 },
+                { "stride", B_PRIM, P_INT32, NULL, 0 },
+                { "scan0", B_CLASS, 0, "PaintDotNet.MemoryBlock", coreId } };
+            rec_class(w, ids[0].surface, "PaintDotNet.Surface", m, 4, coreId);
+        } else {
+            rec_class_id(w, ids[i].surface, ids[0].surface);
+        }
         b_i32(w, (int32_t)width);
         b_i32(w, (int32_t)height);
         b_i32(w, (int32_t)(width * 4));
-        rec_ref(w, blockId);
-    }
-    /* LayerProperties */
-    {
-        Member m[] = {
-            { "name", B_STRING, 0, NULL, 0 },
-            { "userMetadataItems", B_SYSCLASS, 0, kvArray, 0 },
-            { "visible", B_PRIM, P_BOOL, NULL, 0 },
-            { "isBackground", B_PRIM, P_BOOL, NULL, 0 },
-            { "opacity", B_PRIM, P_BYTE, NULL, 0 },
-            { "blendMode", B_CLASS, 0, "PaintDotNet.LayerBlendMode", dataId } };
-        rec_class(w, propsId, "PaintDotNet.Layer+LayerProperties", m, 6, dataId);
-        rec_string(w, next++, "Background");
+        rec_ref(w, ids[i].block);
+        if (i == 0) {
+            Member m[] = {
+                { "name", B_STRING, 0, NULL, 0 },
+                { "userMetadataItems", B_SYSCLASS, 0, kvArray, 0 },
+                { "visible", B_PRIM, P_BOOL, NULL, 0 },
+                { "isBackground", B_PRIM, P_BOOL, NULL, 0 },
+                { "opacity", B_PRIM, P_BYTE, NULL, 0 },
+                { "blendMode", B_CLASS, 0, "PaintDotNet.LayerBlendMode", dataId } };
+            rec_class(w, ids[0].props, "PaintDotNet.Layer+LayerProperties", m, 6, dataId);
+        } else {
+            rec_class_id(w, ids[i].props, ids[0].props);
+        }
+        rec_string(w, next++, L->name ? L->name : (i == 0 ? "Background" : "Layer"));
         rec_ref(w, emptyMetaId);
-        b_u8(w, 1);      /* visible */
-        b_u8(w, 1);      /* isBackground */
-        b_u8(w, 255);    /* opacity */
-        Member bm[] = { { "value__", B_PRIM, P_INT32, NULL, 0 } };
-        rec_class(w, structId--, "PaintDotNet.LayerBlendMode", bm, 1, dataId);
-        b_i32(w, 0);     /* Normal */
+        b_u8(w, L->visible ? 1 : 0);
+        b_u8(w, i == 0 ? 1 : 0);
+        b_u8(w, (unsigned)(L->opacity < 0 ? 0 : L->opacity > 255 ? 255 : L->opacity));
+        int bid = structId--;
+        if (!blendMeta) {
+            Member bm[] = { { "value__", B_PRIM, P_INT32, NULL, 0 } };
+            rec_class(w, bid, "PaintDotNet.LayerBlendMode", bm, 1, dataId);
+            blendMeta = bid;
+        } else {
+            rec_class_id(w, bid, blendMeta);
+        }
+        b_i32(w, mode);
     }
-    /* NormalBlendOp (пустой класс) и MemoryBlock с отложенными пикселями */
-    rec_class(w, blendOpId, "PaintDotNet.UserBlendOps+NormalBlendOp", NULL, 0, dataId);
-    {
-        Member m[] = {
-            { "length64", B_PRIM, P_INT64, NULL, 0 },
-            { "hasParent", B_PRIM, P_BOOL, NULL, 0 },
-            { "deferred", B_PRIM, P_BOOL, NULL, 0 } };
-        rec_class(w, blockId, "PaintDotNet.MemoryBlock", m, 3, coreId);
+    /* объекты операций наложения (пустые классы), блоки памяти с отложенными пикселями
+     * и пустой список метаданных слоёв */
+    for (int i = 0; i < count; i++) {
+        int mode = layers[i].blend_mode >= 0 && layers[i].blend_mode < 14 ? layers[i].blend_mode : 0;
+        char blendClass[64];
+        snprintf(blendClass, sizeof blendClass, "PaintDotNet.UserBlendOps+%sBlendOp", BLEND_NAMES[mode]);
+        if (boMeta[mode]) {
+            rec_class_id(w, ids[i].blendOp, boMeta[mode]);
+        } else {
+            rec_class(w, ids[i].blendOp, blendClass, NULL, 0, dataId);
+            boMeta[mode] = ids[i].blendOp;
+        }
+        if (!memMeta) {
+            Member m[] = {
+                { "length64", B_PRIM, P_INT64, NULL, 0 },
+                { "hasParent", B_PRIM, P_BOOL, NULL, 0 },
+                { "deferred", B_PRIM, P_BOOL, NULL, 0 } };
+            rec_class(w, ids[i].block, "PaintDotNet.MemoryBlock", m, 3, coreId);
+            memMeta = ids[i].block;
+        } else {
+            rec_class_id(w, ids[i].block, memMeta);
+        }
         b_i64(w, (int64_t)width * 4 * height);
         b_u8(w, 0);      /* hasParent */
         b_u8(w, 1);      /* deferred */
-        rec_kv_array_head(w, emptyMetaId, 0);
+        if (i == 0) rec_kv_array_head(w, emptyMetaId, 0);
     }
+    free(ids);
+    ids = NULL;
     b_u8(w, 11);         /* MessageEnd */
     if (nrbf.oom) goto done;
 
-    /* --- пиксели: BGRA кусками по 256 КБ, gzip --- */
+    /* --- пиксели каждого слоя: BGRA кусками по 256 КБ, gzip --- */
     const uint64_t length = (uint64_t)width * 4 * height;
     const uint32_t chunks = (uint32_t)((length + CHUNK_SIZE - 1) / CHUNK_SIZE);
-    b_u8(&pix, 0);
-    b_be32(&pix, CHUNK_SIZE);
     scratch = malloc(CHUNK_SIZE);
     if (!scratch) goto done;
-    for (uint32_t c = 0; c < chunks; c++) {
-        uint64_t off = (uint64_t)c * CHUNK_SIZE;
-        size_t n = (size_t)(length - off < CHUNK_SIZE ? length - off : CHUNK_SIZE);
-        const uint8_t *s = rgba + off;
-        for (size_t i = 0; i < n; i += 4) {          /* RGBA -> BGRA */
-            scratch[i] = s[i + 2]; scratch[i + 1] = s[i + 1]; scratch[i + 2] = s[i]; scratch[i + 3] = s[i + 3];
+    for (int li = 0; li < count; li++) {
+        b_u8(&pix, 0);
+        b_be32(&pix, CHUNK_SIZE);
+        for (uint32_t c = 0; c < chunks; c++) {
+            uint64_t off = (uint64_t)c * CHUNK_SIZE;
+            size_t n = (size_t)(length - off < CHUNK_SIZE ? length - off : CHUNK_SIZE);
+            const uint8_t *s = layers[li].bgra + off;
+            if (src_rgba) {
+                for (size_t i = 0; i < n; i += 4) {          /* RGBA -> BGRA */
+                    scratch[i] = s[i + 2]; scratch[i + 1] = s[i + 1]; scratch[i + 2] = s[i]; scratch[i + 3] = s[i + 3];
+                }
+            } else {
+                memcpy(scratch, s, n);
+            }
+            z_stream zs;
+            memset(&zs, 0, sizeof zs);
+            if (deflateInit2(&zs, level, Z_DEFLATED, 16 + MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK)
+                goto done;
+            uLong bound = deflateBound(&zs, (uLong)n) + 32;
+            uint8_t *zbuf = malloc(bound);
+            if (!zbuf) { deflateEnd(&zs); goto done; }
+            zs.next_in = scratch; zs.avail_in = (uInt)n;
+            zs.next_out = zbuf;   zs.avail_out = (uInt)bound;
+            int rc = deflate(&zs, Z_FINISH);
+            size_t produced = bound - zs.avail_out;
+            deflateEnd(&zs);
+            if (rc != Z_STREAM_END) { free(zbuf); st = PDN_ERR_CORRUPT; goto done; }
+            b_be32(&pix, c);
+            b_be32(&pix, (uint32_t)produced);
+            b_put(&pix, zbuf, produced);
+            free(zbuf);
+            if (pix.oom) goto done;
         }
-        z_stream zs;
-        memset(&zs, 0, sizeof zs);
-        if (deflateInit2(&zs, level, Z_DEFLATED, 16 + MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK)
-            goto done;
-        uLong bound = deflateBound(&zs, (uLong)n) + 32;
-        uint8_t *zbuf = malloc(bound);
-        if (!zbuf) { deflateEnd(&zs); goto done; }
-        zs.next_in = scratch; zs.avail_in = (uInt)n;
-        zs.next_out = zbuf;   zs.avail_out = (uInt)bound;
-        int rc = deflate(&zs, Z_FINISH);
-        size_t produced = bound - zs.avail_out;
-        deflateEnd(&zs);
-        if (rc != Z_STREAM_END) { free(zbuf); st = PDN_ERR_CORRUPT; goto done; }
-        b_be32(&pix, c);
-        b_be32(&pix, (uint32_t)produced);
-        b_put(&pix, zbuf, produced);
-        free(zbuf);
-        if (pix.oom) goto done;
     }
 
     /* --- XML-заголовок с миниатюрой --- */
@@ -505,9 +568,9 @@ PdnStatus pdn_encode(const uint8_t *rgba, uint32_t width, uint32_t height,
     xml_text = malloc(xn);
     if (!xml_text) goto done;
     int xl = snprintf(xml_text, xn,
-        "<pdnImage width=\"%u\" height=\"%u\" layers=\"1\" savedWithVersion=\"%s\">"
+        "<pdnImage width=\"%u\" height=\"%u\" layers=\"%d\" savedWithVersion=\"%s\">"
         "<custom><thumb png=\"%s\" /></custom></pdnImage>",
-        width, height, PDN_WRITE_VERSION, thumb_b64);
+        width, height, count, PDN_WRITE_VERSION, thumb_b64);
     if (xl <= 0 || (size_t)xl >= xn || xl >= (1 << 24)) { st = PDN_ERR_TOO_BIG; goto done; }
 
     /* --- сборка файла --- */
@@ -529,7 +592,40 @@ done:
     else if (st == PDN_ERR_TOO_BIG) set_err(err, errlen, "image is too large");
     else if (st != PDN_OK)          set_err(err, errlen, "could not write the file");
     for (int i = 0; i < 3; i++) free(kv_values[i]);
+    free(ids);
     free(nrbf.p); free(png.p); free(pix.p); free(file.p);
     free(thumb); free(scratch); free(thumb_b64); free(xml_text);
+    return st;
+}
+
+PdnStatus pdn_encode(const uint8_t *rgba, uint32_t width, uint32_t height,
+                     const PdnEncodeOptions *opts,
+                     uint8_t **out_data, size_t *out_len, char *err, size_t errlen)
+{
+    PdnLayer one = { (char *)"Background", 1, 255, 0, (uint8_t *)rgba };
+    return encode_impl(width, height, 1, &one, 1, rgba, opts, out_data, out_len, err, errlen);
+}
+
+PdnStatus pdn_encode_document(const PdnDocument *doc, const PdnEncodeOptions *opts,
+                              uint8_t **out_data, size_t *out_len, char *err, size_t errlen)
+{
+    *out_data = NULL;
+    *out_len = 0;
+    if (!doc || doc->n_layers < 1 || !doc->layers) {
+        set_err(err && errlen ? err : (char[4]){0}, err && errlen ? errlen : 4, "could not write the file");
+        return PDN_ERR_UNSUPPORTED;
+    }
+    for (int i = 0; i < doc->n_layers; i++)
+        if (!doc->layers[i].bgra) return PDN_ERR_CORRUPT;
+    PdnEncodeOptions o = PDN_ENCODE_OPTIONS_INIT;
+    if (opts) o = *opts;
+    if (o.dpi_x <= 0) o.dpi_x = doc->dpi_x;
+    if (o.dpi_y <= 0) o.dpi_y = doc->dpi_y;
+    uint8_t *flat = NULL;
+    PdnStatus st = pdn_document_flatten(doc, &flat, NULL);
+    if (st != PDN_OK) return st;
+    st = encode_impl(doc->width, doc->height, doc->n_layers, doc->layers, 0, flat, &o,
+                     out_data, out_len, err, errlen);
+    free(flat);
     return st;
 }
