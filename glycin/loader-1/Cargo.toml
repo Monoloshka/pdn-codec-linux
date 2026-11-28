@@ -1,0 +1,27 @@
+[package]
+name = "glycin-pdn-1"
+version = "1.1.0"
+edition = "2021"
+license = "Zlib"
+description = "Paint.NET (.pdn) loader for glycin 1.x-2.x (loader protocol \"1+\": GNOME 46-47, Ubuntu 24.04, Linux Mint 22, Debian 13)"
+publish = false
+build = "../common/build.rs"
+rust-version = "1.75"
+
+[[bin]]
+name = "glycin-pdn"
+path = "src/main.rs"
+
+# Версия закреплена: протокол загрузчиков меняется между старшими версиями glycin.
+[dependencies]
+glycin-utils = { version = "=1.0.1", features = ["loader-utils"] }
+libc = "0.2"
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[workspace]

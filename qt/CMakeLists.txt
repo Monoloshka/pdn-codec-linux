@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(qpdn LANGUAGES C CXX)
+project(qpdn VERSION 1.1.0 LANGUAGES C CXX)
 
 # cmake -S qt -B build/qt6 -DQT_MAJOR=6   (или 5)
 set(QT_MAJOR 6 CACHE STRING "Версия Qt: 5 или 6")
@@ -10,10 +10,18 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 find_package(Qt${QT_MAJOR} REQUIRED COMPONENTS Gui)
 find_package(ZLIB REQUIRED)
+find_package(Threads REQUIRED)
 
-add_library(qpdn MODULE pdnplugin.cpp ../src/pdn.c)
-target_compile_definitions(qpdn PRIVATE _DEFAULT_SOURCE QT_NO_KEYWORDS)
-target_link_libraries(qpdn PRIVATE Qt${QT_MAJOR}::Gui ZLIB::ZLIB m)
+# Каталог переводов: тот же, что у остальной части кодека (make LOCALEDIR=...)
+set(PDN_LOCALEDIR "/usr/share/locale" CACHE PATH "Каталог переводов gettext (как LOCALEDIR у make)")
+
+add_library(qpdn MODULE pdnplugin.cpp ../src/pdn.c ../src/pdn_write.c)
+target_compile_definitions(qpdn PRIVATE _DEFAULT_SOURCE QT_NO_KEYWORDS
+                           GETTEXT_PACKAGE="pdn-codec" PDN_LOCALEDIR="${PDN_LOCALEDIR}")
+if(PDN_DISABLE_NLS)
+  target_compile_definitions(qpdn PRIVATE PDN_DISABLE_NLS)
+endif()
+target_link_libraries(qpdn PRIVATE Qt${QT_MAJOR}::Gui ZLIB::ZLIB Threads::Threads m)
 set_target_properties(qpdn PROPERTIES PREFIX "")
 
 # Каталог плагинов Qt: можно задать -DPDN_QT_PLUGIN_DIR=..., иначе спрашиваем qmake

@@ -1,0 +1,50 @@
+# Alpine Linux, postmarketOS.
+# Сборка: положите рядом архив из `make dist`, затем `abuild checksum && abuild -r`.
+# Кэш загрузчиков gdk-pixbuf и база MIME обновляются триггерами пакетов gdk-pixbuf и
+# shared-mime-info. Перевод на musl: функции gettext есть в самой musl, заголовок даёт musl-libintl.
+# НЕ ПРОВЕРЕНО на настоящем Alpine: собрано по документации, см. packaging/README.md.
+# Maintainer: pdn-codec contributors <pdn-codec@users.noreply.github.com>
+pkgname=pdn-codec
+pkgver=1.1.0
+pkgrel=0
+pkgdesc="Paint.NET image (.pdn) support for GTK, thumbnails and the desktop"
+url="https://example.invalid/pdn-codec"
+arch="all"
+license="Zlib"
+depends="shared-mime-info"
+makedepends="gdk-pixbuf-dev glib-dev zlib-dev gettext musl-libintl cmake qt6-qtbase-dev qt5-qtbase-dev"
+subpackages="$pkgname-doc $pkgname-lang $pkgname-qt6:_qt6 $pkgname-qt5:_qt5"
+source="$pkgname-$pkgver.tar.gz"
+
+build() {
+	make PREFIX=/usr
+	cmake -S qt -B build/qt6 -DQT_MAJOR=6 -DCMAKE_BUILD_TYPE=None -DPDN_QT_PLUGIN_DIR=/usr/lib/qt6/plugins
+	cmake --build build/qt6
+	cmake -S qt -B build/qt5 -DQT_MAJOR=5 -DCMAKE_BUILD_TYPE=None -DPDN_QT_PLUGIN_DIR=/usr/lib/qt5/plugins
+	cmake --build build/qt5
+}
+
+check() {
+	make PREFIX=/usr check-c
+}
+
+package() {
+	make DESTDIR="$pkgdir" PREFIX=/usr install
+	DESTDIR="$pkgdir" cmake --install build/qt6
+	DESTDIR="$pkgdir" cmake --install build/qt5
+	install -Dm644 LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
+}
+
+_qt6() {
+	pkgdesc="Paint.NET image (.pdn) plugin for Qt 6"
+	depends=""
+	amove usr/lib/qt6
+}
+
+_qt5() {
+	pkgdesc="Paint.NET image (.pdn) plugin for Qt 5"
+	depends=""
+	amove usr/lib/qt5
+}
+
+sha512sums="SKIP"

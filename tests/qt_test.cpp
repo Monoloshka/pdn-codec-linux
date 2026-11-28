@@ -4,6 +4,7 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
+#include <QImageWriter>
 #include <cstdio>
 #include <cstdlib>
 
@@ -64,6 +65,32 @@ int main(int argc, char **argv)
     QFile bad("/etc/hostname");
     QImageReader r4(&bad);
     check("посторонний файл не принимается", !r4.canRead() || r4.format() != "pdn");
+
+    // разрешение, как у PNG/JPEG
+    check("dotsPerMeter из файла (~96 dpi)", qAbs(direct.dotsPerMeterX() - 3780) <= 2,
+          QString("%1 точек/м").arg(direct.dotsPerMeterX()));
+
+    // запись: QImage::save / QImageWriter, затем чтение обратно
+    QImage src = QImage(pdn).convertToFormat(QImage::Format_RGBA8888).mirrored(true, false);
+    src.setDotsPerMeterX(11811);   // 300 dpi
+    src.setDotsPerMeterY(11811);
+    QByteArray written;
+    QBuffer wb(&written); wb.open(QIODevice::WriteOnly);
+    check("QImageWriter поддерживает pdn", QImageWriter::supportedImageFormats().contains("pdn"));
+    const bool saved = src.save(&wb, "pdn");
+    check("QImage::save(..., \"pdn\")", saved && written.startsWith("PDN3"), QString("%1 байт").arg(written.size()));
+    QImage rt;
+    rt.loadFromData(written);
+    check("разрешение 300 dpi сохранилось", qAbs(rt.dotsPerMeterX() - 11811) <= 2, QString::number(rt.dotsPerMeterX()));
+    rt = rt.convertToFormat(QImage::Format_RGBA8888);
+    QImage srcCmp = src; srcCmp.setDotsPerMeterX(rt.dotsPerMeterX()); srcCmp.setDotsPerMeterY(rt.dotsPerMeterY());
+    check("записанное читается назад пиксель в пиксель", rt.size() == src.size() && rt == srcCmp);
+
+    QByteArray w0, w9;
+    { QBuffer b(&w0); b.open(QIODevice::WriteOnly); QImageWriter wr(&b, "pdn"); wr.setCompression(0);   wr.write(src); }
+    { QBuffer b(&w9); b.open(QIODevice::WriteOnly); QImageWriter wr(&b, "pdn"); wr.setCompression(100); wr.write(src); }
+    check("QImageWriter::setCompression влияет на размер", w0.size() > w9.size(),
+          QString("0 -> %1 байт, 100 -> %2 байт").arg(w0.size()).arg(w9.size()));
 
     QByteArray trunc = bytes.left(bytes.size() / 2);
     QBuffer tb(&trunc); tb.open(QIODevice::ReadOnly);

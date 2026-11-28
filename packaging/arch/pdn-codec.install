@@ -1,0 +1,16 @@
+# Уже запущенные программы (plasmashell, Cinnamon, файловые менеджеры) читают список форматов
+# картинок только при старте, поэтому .pdn в них появится после перезапуска сеанса.
+
+_pdn_restart_note() {
+  echo ">>> pdn-codec: чтобы .pdn появился в обоях и файловых менеджерах,"
+  echo ">>> выйдите из сеанса и войдите снова (KDE: systemctl --user restart plasma-plasmashell;"
+  echo ">>> Cinnamon: Ctrl+Alt+Esc)."
+}
+
+post_install() {
+  _pdn_restart_note
+}
+
+post_upgrade() {
+  _pdn_restart_note
+}

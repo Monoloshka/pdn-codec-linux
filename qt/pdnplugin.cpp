@@ -5,7 +5,7 @@
  * на Qt5/Qt6 через QImage / QImageReader / QPixmap: Gwenview, Dolphin (миниатюры),
  * digiKam, KolourPaint, Krita (импорт через Qt), qimgv, LXQt-просмотрщики и т. д.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: Zlib
  */
 #include <QImage>
 #include <QImageIOHandler>
@@ -20,6 +20,8 @@ extern "C" {
 
 class PdnHandler : public QImageIOHandler
 {
+    int m_compression = -1;
+
 public:
     static bool canRead(QIODevice *dev)
     {
@@ -57,18 +59,57 @@ public:
                 for (int x = 0; x < w; ++x, s += 4, d += 3) { d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; }
             }
         }
+        if (img.dpi_x > 0 && img.dpi_y > 0) {          /* как QImage у PNG/JPEG */
+            out.setDotsPerMeterX(int(img.dpi_x / 0.0254 + 0.5));
+            out.setDotsPerMeterY(int(img.dpi_y / 0.0254 + 0.5));
+        }
         pdn_image_free(&img);
         *image = out;
         return true;
     }
 
+    bool write(const QImage &image) override
+    {
+        QIODevice *dev = device();
+        if (!dev || image.isNull()) return false;
+        /* straight (не premultiplied) RGBA 8 бит: так хранит пиксели Paint.NET */
+        const QImage src = image.convertToFormat(QImage::Format_RGBA8888);
+        const int w = src.width(), h = src.height();
+        QByteArray rgba;
+        rgba.resize(qsizetype(w) * h * 4);
+        for (int y = 0; y < h; ++y)
+            memcpy(rgba.data() + qsizetype(y) * w * 4, src.constScanLine(y), size_t(w) * 4);
+
+        PdnEncodeOptions opts = PDN_ENCODE_OPTIONS_INIT;
+        if (image.dotsPerMeterX() > 0) opts.dpi_x = image.dotsPerMeterX() * 0.0254;
+        if (image.dotsPerMeterY() > 0) opts.dpi_y = image.dotsPerMeterY() * 0.0254;
+        /* QImageWriter::setCompression: 0..100 у Qt -> 0..9 у zlib; -1 - по умолчанию */
+        if (m_compression >= 0) opts.compression = qBound(0, (m_compression * 9 + 50) / 100, 9);
+
+        uint8_t *out = nullptr;
+        size_t outLen = 0;
+        char err[256];
+        if (pdn_encode(reinterpret_cast<const uint8_t *>(rgba.constData()), uint32_t(w), uint32_t(h),
+                       &opts, &out, &outLen, err, sizeof err) != PDN_OK)
+            return false;
+        const bool ok = dev->write(reinterpret_cast<const char *>(out), qint64(outLen)) == qint64(outLen);
+        free(out);
+        return ok;
+    }
+
+    void setOption(ImageOption option, const QVariant &value) override
+    {
+        if (option == CompressionRatio) m_compression = value.toInt();
+    }
+
     bool supportsOption(ImageOption option) const override
     {
-        return option == Size;
+        return option == Size || option == CompressionRatio;
     }
 
     QVariant option(ImageOption option) const override
     {
+        if (option == CompressionRatio) return m_compression;
         if (option != Size) return QVariant();
         QIODevice *dev = device();
         if (!dev) return QVariant();
@@ -93,7 +134,7 @@ class PdnPlugin : public QImageIOPlugin
 public:
     Capabilities capabilities(QIODevice *device, const QByteArray &format) const override
     {
-        if (format == "pdn") return Capabilities(CanRead);
+        if (format == "pdn") return Capabilities(CanRead | CanWrite);
         if (!format.isEmpty()) return Capabilities();
         if (!device || !device->isOpen() || !device->isReadable()) return Capabilities();
         return PdnHandler::canRead(device) ? Capabilities(CanRead) : Capabilities();

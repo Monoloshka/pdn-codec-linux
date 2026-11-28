@@ -1,0 +1,53 @@
+# SliTaz package receipt.
+# Сборка в окружении cookutils: скопируйте каталог в wok как wok/pdn-codec/receipt,
+# положите архив из `make dist` в каталог исходников и выполните `cook pdn-codec`.
+# Получится pdn-codec-1.1.0.tazpkg; установка: tazpkg install pdn-codec-1.1.0.tazpkg
+# Qt в SliTaz не входит в стандартную поставку, поэтому собирается только часть для GTK.
+# НЕ ПРОВЕРЕНО на настоящем SliTaz: собрано по документации, см. packaging/README.md.
+
+PACKAGE="pdn-codec"
+VERSION="1.1.0"
+CATEGORY="x-window"
+SHORT_DESC="Paint.NET image (.pdn) support for GTK, thumbnails and the desktop."
+MAINTAINER="pdn-codec@users.noreply.github.com"
+LICENSE="zlib"
+WEB_SITE="https://example.invalid/pdn-codec"
+
+TARBALL="$PACKAGE-$VERSION.tar.gz"
+WGET_URL="https://example.invalid/pdn-codec/$TARBALL"
+
+DEPENDS="gdk-pixbuf glib zlib shared-mime-info"
+BUILD_DEPENDS="gdk-pixbuf-dev glib-dev zlib-dev gettext pkg-config"
+
+# Rules to configure and make the package.
+compile_rules()
+{
+	make PREFIX=/usr &&
+	make PREFIX=/usr check-c &&
+	make PREFIX=/usr DESTDIR=$DESTDIR install
+}
+
+# Rules to gen a SliTaz package suitable for Tazpkg.
+genpkg_rules()
+{
+	mkdir -p $fs/usr
+	cp -a $install/usr/bin   $fs/usr
+	cp -a $install/usr/lib   $fs/usr
+	cp -a $install/usr/share $fs/usr
+	rm -rf $fs/usr/share/man
+}
+
+# Обновить кэш загрузчиков gdk-pixbuf и базу MIME (в SliTaz нет триггеров).
+post_install()
+{
+	chroot "$1/" /usr/bin/update-mime-database /usr/share/mime >/dev/null 2>&1
+	chroot "$1/" /usr/bin/gdk-pixbuf-query-loaders --update-cache >/dev/null 2>&1
+	:
+}
+
+post_remove()
+{
+	chroot "$1/" /usr/bin/update-mime-database /usr/share/mime >/dev/null 2>&1
+	chroot "$1/" /usr/bin/gdk-pixbuf-query-loaders --update-cache >/dev/null 2>&1
+	:
+}

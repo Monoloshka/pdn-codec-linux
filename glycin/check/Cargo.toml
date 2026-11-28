@@ -1,0 +1,15 @@
+[package]
+name = "glycin-pdn-check"
+version = "1.1.0"
+edition = "2021"
+license = "Zlib"
+publish = false
+description = "Проверка: открыть .pdn так, как это делает Loupe (клиент glycin 1.0), и сравнить с эталоном"
+
+[dependencies]
+glycin = "=1.0.1"
+gdk4 = "0.8"
+gio = "0.19"
+async-global-executor = "2"
+
+[workspace]

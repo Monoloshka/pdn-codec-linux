@@ -1,0 +1,50 @@
+# Template file for 'pdn-codec'
+# Void Linux. Скопируйте каталог srcpkgs/pdn-codec в свой void-packages и выполните
+# ./xbps-src pkg pdn-codec. Триггеры gdk-pixbuf-loaders и mimedb заданы явно ниже.
+# НЕ ПРОВЕРЕНО на настоящем Void: собрано по документации, см. packaging/README.md.
+pkgname=pdn-codec
+version=1.1.0
+revision=1
+build_style=gnu-makefile
+make_build_args="PREFIX=/usr"
+make_install_args="PREFIX=/usr"
+make_check_target="check-c"
+hostmakedepends="pkg-config gettext cmake qt6-base qt5-host-tools"
+makedepends="gdk-pixbuf-devel glib-devel zlib-devel qt6-base-devel qt5-devel"
+depends="shared-mime-info"
+triggers="gdk-pixbuf-loaders mimedb"
+short_desc="Paint.NET image (.pdn) support for GTK, thumbnails and the desktop"
+maintainer="pdn-codec contributors <pdn-codec@users.noreply.github.com>"
+license="Zlib"
+homepage="https://example.invalid/pdn-codec"
+distfiles="https://example.invalid/pdn-codec/pdn-codec-${version}.tar.gz"
+checksum=0000000000000000000000000000000000000000000000000000000000000000
+
+post_build() {
+	cmake -S qt -B build/qt6 -DQT_MAJOR=6 -DCMAKE_BUILD_TYPE=None -DPDN_QT_PLUGIN_DIR=/usr/lib/qt6/plugins
+	cmake --build build/qt6
+	cmake -S qt -B build/qt5 -DQT_MAJOR=5 -DCMAKE_BUILD_TYPE=None -DPDN_QT_PLUGIN_DIR=/usr/lib/qt5/plugins
+	cmake --build build/qt5
+}
+
+post_install() {
+	DESTDIR="${DESTDIR}" cmake --install build/qt6
+	DESTDIR="${DESTDIR}" cmake --install build/qt5
+	vlicense LICENSE
+}
+
+pdn-codec-qt6_package() {
+	short_desc+=" - Qt 6 plugin"
+	depends="${sourcepkg}>=${version}_${revision}"
+	pkg_install() {
+		vmove usr/lib/qt6
+	}
+}
+
+pdn-codec-qt5_package() {
+	short_desc+=" - Qt 5 plugin"
+	depends="${sourcepkg}>=${version}_${revision}"
+	pkg_install() {
+		vmove usr/lib/qt5
+	}
+}

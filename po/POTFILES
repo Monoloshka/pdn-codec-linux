@@ -1,0 +1,8 @@
+# Файлы с переводимыми строками (пути от корня проекта).
+src/pdn.c
+src/pdn_write.c
+src/io-pdn.c
+src/pdn-thumbnailer.c
+data/paintnet.xml.in
+install.sh
+uninstall.sh

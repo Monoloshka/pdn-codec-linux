@@ -1,0 +1,79 @@
+Source: pdn-codec
+Section: graphics
+Priority: optional
+Maintainer: pdn-codec contributors <pdn-codec@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo-1.97 <!pkg.pdn-codec.noglycin> | cargo (>= 1.93) <!pkg.pdn-codec.noglycin>,
+               cmake,
+               gettext,
+               libgdk-pixbuf-2.0-dev,
+               libseccomp-dev <!pkg.pdn-codec.noglycin>,
+               pkgconf | pkg-config,
+               qt6-base-dev,
+               qtbase5-dev,
+               rustc-1.97 <!pkg.pdn-codec.noglycin> | rustc (>= 1.93) <!pkg.pdn-codec.noglycin>,
+               zlib1g-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: pdn-codec
+Architecture: any
+Depends: shared-mime-info, ${misc:Depends}, ${shlibs:Depends}
+Recommends: qt6-image-formats-plugin-pdn
+Description: Paint.NET image (.pdn) support for GTK, thumbnails and the desktop
+ Lets every program that uses gdk-pixbuf open and save Paint.NET images (.pdn)
+ like PNG or JPEG: image viewers (Xviewer, Eye of GNOME, gThumb), file managers
+ (Nemo, Nautilus, Thunar, Caja), and desktop wallpaper settings (Cinnamon,
+ GNOME, MATE, Xfce).
+ .
+ The package contains:
+  * a gdk-pixbuf loader that reads all layers, merging them with the layer
+    opacity, visibility and the 14 Paint.NET blend modes, and writes
+    one-layer .pdn files;
+  * a thumbnailer for file managers;
+  * the image/x-paintnet MIME type, so .pdn files open in the default image
+    viewer;
+  * the pdn2png and png2pdn converters.
+ .
+ Saving always produces a single layer: programs pass a flat picture to the
+ codec, so the layers of the original file are not preserved.
+
+Package: qt6-image-formats-plugin-pdn
+Architecture: any
+Multi-Arch: same
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Recommends: pdn-codec
+Enhances: libqt6gui6
+Description: Paint.NET image (.pdn) plugin for Qt 6
+ Lets every Qt 6 program read and write Paint.NET images (.pdn) through
+ QImage, QImageReader and QImageWriter: KDE Plasma 6 (Gwenview, Dolphin
+ thumbnails, wallpaper settings), qimgv, nomacs and others.
+ .
+ Install pdn-codec as well so that the file type is known to the desktop.
+
+Package: qt5-image-formats-plugin-pdn
+Architecture: any
+Multi-Arch: same
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Recommends: pdn-codec
+Enhances: libqt5gui5
+Description: Paint.NET image (.pdn) plugin for Qt 5
+ Lets every Qt 5 program read and write Paint.NET images (.pdn) through
+ QImage, QImageReader and QImageWriter: KDE Plasma 5 applications,
+ LXQt image viewer, digiKam 7 and others.
+ .
+ Install pdn-codec as well so that the file type is known to the desktop.
+
+Package: glycin-loaders-pdn
+Architecture: any
+Build-Profiles: <!pkg.pdn-codec.noglycin>
+Depends: pdn-codec (= ${binary:Version}), ${misc:Depends}, ${shlibs:Depends}
+Enhances: glycin-loaders
+Description: Paint.NET image (.pdn) loaders for glycin (GNOME Image Viewer)
+ Lets programs that load images through glycin open Paint.NET images (.pdn):
+ the GNOME Image Viewer (Loupe) and other GNOME applications. glycin does not
+ use gdk-pixbuf modules, so it needs its own loaders.
+ .
+ Contains loaders for both glycin loader protocols: "1+" (glycin 1.x-2.x,
+ GNOME 46-47) and "2+" (glycin 3.x and later, GNOME 48 and later). They run in
+ the glycin sandbox like the other glycin loaders.

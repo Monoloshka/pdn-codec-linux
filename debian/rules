@@ -1,0 +1,52 @@
+#!/usr/bin/make -f
+# Сборка пакетов pdn-codec, qt6-image-formats-plugin-pdn и qt5-image-formats-plugin-pdn.
+#
+# Кэш загрузчиков gdk-pixbuf и база MIME обновляются dpkg-триггерами самих
+# libgdk-pixbuf-2.0-0 и shared-mime-info, поэтому сценарии postinst не нужны.
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+DPKG_EXPORT_BUILDFLAGS = 1
+include /usr/share/dpkg/buildflags.mk
+include /usr/share/dpkg/architecture.mk
+
+MODDIR := /usr/lib/$(DEB_HOST_MULTIARCH)/gdk-pixbuf-2.0/2.10.0/loaders
+QTDIR  := /usr/lib/$(DEB_HOST_MULTIARCH)
+CMAKE_ARGS = -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr \
+             -DCMAKE_C_FLAGS="$(CFLAGS) $(CPPFLAGS)" -DCMAKE_CXX_FLAGS="$(CXXFLAGS) $(CPPFLAGS)" \
+             -DCMAKE_MODULE_LINKER_FLAGS="$(LDFLAGS)" -DPDN_LOCALEDIR=/usr/share/locale
+
+# Загрузчики glycin: Rust >= 1.93 (в Ubuntu 24.04 - пакеты rustc-1.97/cargo-1.97) и сеть для
+# зависимостей из crates.io (Cargo.lock). Без них: DEB_BUILD_PROFILES=pkg.pdn-codec.noglycin
+WITH_GLYCIN := $(if $(filter pkg.pdn-codec.noglycin,$(DEB_BUILD_PROFILES)),,yes)
+export CARGO_HOME := $(CURDIR)/debian/cargo-home
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	cmake -S qt -B build/qt6 -DQT_MAJOR=6 -DPDN_QT_PLUGIN_DIR=$(QTDIR)/qt6/plugins $(CMAKE_ARGS)
+	cmake -S qt -B build/qt5 -DQT_MAJOR=5 -DPDN_QT_PLUGIN_DIR=$(QTDIR)/qt5/plugins $(CMAKE_ARGS)
+
+override_dh_auto_build:
+	$(MAKE) PREFIX=/usr MODDIR=$(MODDIR)
+	cmake --build build/qt6 --verbose
+	cmake --build build/qt5 --verbose
+ifneq (,$(WITH_GLYCIN))
+	$(MAKE) glycin PREFIX=/usr
+endif
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(MAKE) PREFIX=/usr MODDIR=$(MODDIR) check-c
+endif
+
+override_dh_auto_install:
+	$(MAKE) install PREFIX=/usr MODDIR=$(MODDIR) DESTDIR=$(CURDIR)/debian/tmp
+	DESTDIR=$(CURDIR)/debian/tmp cmake --install build/qt6
+	DESTDIR=$(CURDIR)/debian/tmp cmake --install build/qt5
+ifneq (,$(WITH_GLYCIN))
+	$(MAKE) install-glycin PREFIX=/usr DESTDIR=$(CURDIR)/debian/tmp
+endif
+
+override_dh_auto_clean:
+	rm -rf build debian/cargo-home

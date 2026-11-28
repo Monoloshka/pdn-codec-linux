@@ -1,0 +1,61 @@
+.TH PDN-THUMBNAILER 1 "November 2026" "pdn-codec 1.1.0" "User Commands"
+.SH NAME
+pdn-thumbnailer, pdn2png, png2pdn \- thumbnails and conversion of Paint.NET images
+.SH SYNOPSIS
+.B pdn-thumbnailer
+.RB [ \-s
+.IR size ]
+.RB [ \-\-full ]
+.I input output.png
+.br
+.B pdn2png
+.I input.pdn output.png
+.br
+.B png2pdn
+.I input output.pdn
+.SH DESCRIPTION
+.B pdn-thumbnailer
+writes a PNG thumbnail of a Paint.NET image (\fB.pdn\fR).
+File managers such as Nemo, Nautilus and Thunar call it through
+.IR /usr/share/thumbnailers/pdn.thumbnailer .
+For small sizes it uses the thumbnail stored in the file, which is instant even
+for very large documents; otherwise it merges all visible layers.
+.PP
+.B pdn2png
+merges all visible layers with their opacity and blend mode and writes the
+result as PNG at full size, keeping the resolution.
+.PP
+.B png2pdn
+converts any image that gdk-pixbuf can read (PNG, JPEG, WebP, TIFF and others)
+into a one-layer Paint.NET image, keeping the resolution.
+.PP
+The input can be a path or a URI such as \fBfile:///home/user/a.pdn\fR.
+.SH OPTIONS
+.TP
+.BI \-s " size"
+Largest side of the thumbnail in pixels (default 256).
+.B 0
+means full size.
+.TP
+.B \-\-full
+Do not use the thumbnail stored in the file; always merge the layers.
+.TP
+.BR \-h ", " \-\-help
+Show a short help text.
+.TP
+.B \-\-version
+Show the version.
+.SH EXIT STATUS
+0 on success, 1 if the file cannot be read, decoded or written, 2 on wrong usage.
+.SH ENVIRONMENT
+Messages are translated with gettext (text domain \fBpdn\-codec\fR) according to
+.BR LANG ,
+.B LC_MESSAGES
+and
+.BR LANGUAGE .
+.SH NOTES
+Saving always produces a single layer.
+The same codec lets every gdk-pixbuf and Qt program open and save \fB.pdn\fR files.
+.SH SEE ALSO
+.BR gdk-pixbuf-query-loaders (1),
+.BR update-mime-database (1)

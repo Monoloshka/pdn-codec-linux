@@ -1,86 +1,152 @@
-# Paint.NET (.pdn) Codec for Linux
+# pdn-codec: Paint.NET (.pdn) files on Linux, just like PNG and JPG
+
+**English** | [Русский](README-ru.md)
 
 Created with the help of the Claude AI.
 
-Allows Linux programs to open Paint.NET (`.pdn`) files as regular images and display thumbnails for them, just like `.png` and `.jpg` files.
+The codec plugs into the standard Linux mechanisms that programs use to handle images.
+That is why `.pdn` files can be opened, saved and shown as thumbnails by every program, not just one:
 
-| What | How it works |
-|---|---|
-| **GTK / gdk-pixbuf** (Xviewer, Eye of GNOME, Nemo, Nautilus, Thunar, gThumb, Pix…) | gdk-pixbuf module `libpixbufloader-pdn.so` |
-| **Thumbnails** in file managers | `pdn.thumbnailer` file + `pdn-thumbnailer` program |
-| **Qt5 / Qt6** (`QImage`, `QImageReader`, `QPixmap`) | `QImageIOPlugin` plugin `qpdn.so` |
-| **KDE** (Gwenview, Dolphin, digiKam, KolourPaint…) | The same Qt plugin; for thumbnails in Dolphin, use `--kde` (see below) |
-| Command line | `pdn2png file.pdn output.png` |
+| Where | Through | What works |
+|---|---|---|
+| **GTK**: Xviewer, Eye of GNOME, gThumb, Nemo, Nautilus, Thunar, Caja | **gdk-pixbuf** module | opening, **saving** (Ctrl+S), printing |
+| **Wallpapers**: Cinnamon, GNOME, MATE, Xfce | gdk-pixbuf | "Set as Desktop Background", the list in "Backgrounds" |
+| **Thumbnails** in file managers | `pdn.thumbnailer` | preview icons, like for PNG |
+| **Qt 5 and Qt 6**: Gwenview, Dolphin, KDE Plasma, LXQt, qimgv | **QImageIOPlugin** plugin | opening, saving, KDE wallpapers |
+| **GNOME Image Viewer (Loupe)** and other glycin-based programs | **glycin** loaders | opening |
+| **System** | `image/x-paintnet` file type | icon, "Open With", double-click opens the image viewer |
+| **Command line** | `pdn2png`, `png2pdn` | conversion both ways |
 
-All layers are merged into a single image, taking into account each layer's visibility, opacity, and blending mode (all 14 Paint.NET blending modes are supported). Hidden layers are not rendered, just as in Paint.NET.
+All layers are merged, taking into account visibility, opacity and all 14 Paint.NET blend modes.
+Like PNG and JPEG, the resolution (DPI) is preserved. Messages are translated with gettext
+(Russian is available now), see [`po/README.md`](po/README.md).
+
+> **Saving always produces a single layer.** Programs (Xviewer, Gwenview) hand the codec a flat
+> picture that no longer has layers. If you open a multi-layer file in Xviewer and press Ctrl+S,
+> the layers of the original are lost, just as when saving a .pdn as PNG. If you need the layers,
+> work on a copy.
 
 ## Installation
 
-Requirements: a C compiler, `make`, `pkg-config`, gdk-pixbuf headers, and zlib. For Qt plugins, you also need `cmake` and Qt5 and/or Qt6 headers (whichever is available will be built).
+### Linux Mint 22, Ubuntu 24.04 (prebuilt packages)
 
 ```sh
-# Debian / Ubuntu / Linux Mint:
-sudo apt install build-essential pkg-config libgdk-pixbuf-2.0-dev zlib1g-dev
-sudo apt install cmake qt6-base-dev qtbase5-dev        # optional, for Qt/KDE
-
-./install.sh            # builds and installs (will ask for sudo)
+sudo apt install ./pdn-codec_1.1.0_amd64.deb ./qt6-image-formats-plugin-pdn_1.1.0_amd64.deb \
+                 ./glycin-loaders-pdn_1.1.0_amd64.deb
 ```
 
-Options: `--no-qt` (GTK only), `--kde` / `--no-kde` (automatically detected via `XDG_CURRENT_DESKTOP`).
+The Qt 5 package (`qt5-image-formats-plugin-pdn`) is only needed for Qt 5 programs.
+Then **log out and log back in**: the desktop shell (wallpapers) and the file manager read the
+list of image formats only at startup. In Cinnamon you can simply press Ctrl+Alt+Esc.
 
-Then restart your file manager: `nemo -q`, `nautilus -q`, or `thunar -q`. Already-open image viewers must also be restarted.
+Removal: `sudo apt remove pdn-codec qt6-image-formats-plugin-pdn glycin-loaders-pdn`.
 
-Uninstallation: `./uninstall.sh`.
+### Arch Linux, Manjaro, EndeavourOS
 
-> gdk-pixbuf cannot load modules from a home directory, so installation is system-wide (`/usr`).
-> To use a different prefix: `make install PREFIX=/usr/local DESTDIR=...` (for packaging).
+```sh
+make dist && cp build/pdn-codec-1.1.0.tar.gz packaging/arch/ && cd packaging/arch
+makepkg -si
+```
 
-### Verification
+### Other distributions
+
+Package recipes are in [`packaging/`](packaging/README.md): Debian/Ubuntu (`debian/`),
+Fedora/openSUSE (RPM), Arch, Alpine, Gentoo, Void, Slackware, SliTaz, Nix. That page also says
+which ones have been tested and why there is no Flatpak, Snap or AppImage.
+
+Building the .deb yourself (for example, for Linux Mint 21 / Ubuntu 22.04):
+
+```sh
+sudo apt install build-essential debhelper cmake gettext pkgconf libgdk-pixbuf-2.0-dev \
+                 zlib1g-dev qt6-base-dev qtbase5-dev
+make dist && tar xzf build/pdn-codec-1.1.0.tar.gz && cd pdn-codec-1.1.0
+DEB_BUILD_PROFILES=pkg.pdn-codec.noglycin dpkg-buildpackage -us -uc -b
+```
+
+The glycin loaders need Rust 1.93 or newer (`sudo apt install rustc-1.97 cargo-1.97 libseccomp-dev`)
+and internet access for dependencies; then build without `DEB_BUILD_PROFILES`.
+
+### Without a package
+
+```sh
+./install.sh            # builds and installs the GTK part and the Qt plugins (if headers are present)
+make glycin && sudo make install-glycin    # optional: glycin loaders
+```
+
+## Checking
 
 ```sh
 xdg-mime query filetype file.pdn                  # image/x-paintnet
-gdk-pixbuf-query-loaders | grep -i pdn            # module is registered
-pdn2png file.pdn test.png                         # conversion
+gdk-pixbuf-query-loaders | grep -i pdn            # the gdk-pixbuf module is registered
+pdn2png file.pdn check.png                        # conversion
 ```
 
-## If thumbnails are missing
+### If something does not work
 
-1. The file type must be recognized as `image/x-paintnet` (see the command above). **This is important:** gdk-pixbuf selects modules based on the MIME type from the shared-mime-info database, not based on the file's initial bytes. The installer registers the type (`/usr/share/mime/packages/paintnet.xml`) and runs `update-mime-database`.
-2. File managers remember failed thumbnail-generation attempts. The installer clears `~/.cache/thumbnails/fail`. To do it manually:
-
-   `rm -rf ~/.cache/thumbnails/fail && nemo -q`
-
-3. In Nemo/Nautilus, the “Show thumbnails” option must not be disabled (Settings → Preview).
-4. Manually: `pdn-thumbnailer -s 128 file.pdn /tmp/t.png`. If this fails, the error message will help identify the cause.
-
-### KDE and Dolphin
-
-The Qt plugin allows Gwenview and other applications to open `.pdn` files. However, Dolphin only generates thumbnails for file types in its own list. `image/x-paintnet` is not included in that list, but KIO checks parent types in the hierarchy.
-
-Therefore, `--kde` installs `paintnet-kde.xml`, which declares `.pdn` as a subtype of `image/png` (the file is not actually converted into PNG; it is still opened based on its contents). As a side effect, applications capable of opening PNG files will also be offered for `.pdn` files. If this is undesirable, do not use `--kde`.
+* **No thumbnails.** File managers remember failed attempts:
+  `rm -rf ~/.cache/thumbnails/fail && nemo -q`. Also check that previews are enabled in the settings.
+* **The desktop background turns into a solid color, or .pdn is missing from the wallpaper list.**
+  The shell was started before the codec was installed: log out and log back in (Cinnamon:
+  Ctrl+Alt+Esc, KDE Plasma: `systemctl --user restart plasma-plasmashell`).
+* **Double-click does not open the image viewer.** Check that
+  `/usr/share/mime/packages/paintnet-assoc.xml` is installed (see below) and that
+  `xdg-mime query filetype` prints `image/x-paintnet`.
 
 ## How it works
 
-The entire core is contained in a single file, `src/pdn.c` (C99 + zlib, approximately 1,100 lines including comments), and is independent of GTK and Qt.
+* **`src/pdn.c`**: the decoder in C99 + zlib (1200 lines), shared by all parts.
+  It parses the `PDN3` header, the .NET BinaryFormatter (MS-NRBF) object graph as plain data
+  (no code is executed) and the compressed layers after it, then merges the layers with the
+  Paint.NET formula. It has size limits and protection against damaged files.
+* **`src/pdn_write.c`**: writes a single-layer document the way Paint.NET 5 does.
+* **`src/io-pdn.c`**: gdk-pixbuf module (reading, writing, `x-dpi`/`y-dpi`, `compression` 0–9).
+* **`qt/`**: Qt 5/6 plugin (reading, writing, `dotsPerMeter`, `setCompression`).
+* **`glycin/`**: glycin loaders in Rust for protocols "1+" and "2+" ([details](glycin/README.md)).
+* **`src/pdn-thumbnailer.c`**: thumbnails, `pdn2png`, `png2pdn`. For small thumbnails it uses the
+  preview that Paint.NET itself stores in the file, which is instant even for huge documents.
+* **`data/paintnet.xml.in`**: the `image/x-paintnet` type (the same name that `file` from libmagic reports).
+* **`data/paintnet-assoc.xml`**: declares `.pdn` a "subclass" of `image/png`. This is a standard
+  shared-mime-info mechanism: thanks to it, double-click opens the viewer assigned to PNG and
+  Dolphin builds thumbnails. Programs open the file by its content, so it does not become a PNG.
+  Not wanted? Build with `NO_ASSOC=1`.
 
-1. The file begins with `PDN3`, a 3-byte XML length, and an XML header containing the image dimensions and a base64-encoded thumbnail.
-2. Next comes a .NET object graph serialized using `BinaryFormatter` (the MS-NRBF format). It is parsed as data: types are not loaded, and code is not executed.
-3. The data is extracted from `Document → LayerList → BitmapLayer → Surface → MemoryBlock`.
-4. Layer pixel data is stored after the object graph in chunks (gzip-compressed or uncompressed, with chunks appearing in any order).
-5. Layers are composited from bottom to top using the Paint.NET formula:
+## Tests
 
-   `G = (a−ab)·A + (b−ab)·B + ab·F(A,B)`
+```sh
+make check PYTHON=python3        # Paint.NET references, gdk-pixbuf module, write/read under ASan
+make check-c                     # the same without Python (run during package builds)
+tests/run_qt_test.sh file.pdn same_picture.png    # Qt 5 and Qt 6
+```
 
-For thumbnails up to 256 px, the embedded thumbnail from the file is used (Paint.NET generates it automatically). This is instant, even for very large documents. If a larger thumbnail is needed, or if no embedded thumbnail exists, the layers are composited again. To force this: `pdn-thumbnailer --full`.
+Optional tests against a real environment: `tests/test_cinnamon.py` (Cinnamon wallpapers, the code
+of cinnamon-settings and libcinnamon-desktop) and `glycin/check*` (glycin as used by Loupe).
 
-Security: all sizes and indices are validated, with limits (up to 65,535 px per side, 268 megapixels per layer, limits on nesting depth and object count). Layer pixels are decompressed one at a time rather than all at once.
+## What has been tested and what has not
 
-## Sources
+Tested on Ubuntu 24.04 (the base of Linux Mint 22): gdk-pixbuf 2.42, Qt 5.15 and 6.4,
+libcinnamon-desktop 6.0, glycin 1.0.1 and glycin 4.0.5 (in a bubblewrap + seccomp sandbox),
+installing and removing the packages with apt, real user files in all paths
+(deviation from the PNG exported by Paint.NET is at most 2 out of 255).
 
-The format and blending formulas were analyzed using: `pypdn/reader.py` (MIT), `Kaint/Pdn.cpp`, `Pane/PdnFormat.cpp`, `paintnotnet/mod.rs`, PaintCraft test fixtures, and the MS-NRBF specification. The test files in `tests/data` were taken from pypdn (license in `tests/data/LICENSE-pypdn.txt`).
+Tested on EndeavourOS (Arch): gdk-pixbuf 2.44 (glycin-based build), Qt 5.15 and 6.11,
+KDE Plasma 6.7, GCC 16; building with `makepkg`, installing with pacman, Plasma wallpapers.
 
-## Issues detected
+**Not tested live**: the Xviewer, Nemo, Loupe, Gwenview and Dolphin windows themselves (their
+libraries and their own code were tested, not the program windows). Reading files from
+Paint.NET 5.x (tested were 3.5, 3.36 and 4.19; writing follows the Paint.NET 5.1 format, but
+opening the result in Paint.NET itself has not been checked). Packages other than .deb, .rpm and
+Arch: see `packaging/README.md`.
 
-Unable to set a .pdn image as desktop background in Linux Mint.
+**Limitations**: saving produces one layer; metadata other than resolution, and color profiles,
+are not carried over; images up to 65535 pixels per side.
 
-Unable to save .pdn image rotation in Xviewer
+## License
+
+[zlib](LICENSE). In short:
+
+* you may do anything with the code, including selling it and building it into your own programs;
+* you must not claim that you wrote the original;
+* a modified version (a fork) must be plainly marked as modified;
+* the software is provided "as is"; the author is not liable for anything.
+
+The test files in `tests/data` come from pypdn and are distributed under MIT (`tests/data/LICENSE-pypdn.txt`).

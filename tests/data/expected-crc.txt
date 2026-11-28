@@ -1,0 +1,20 @@
+# файл слои ширина высота crc32 (см. tests/decode_refs.c)
+Untitled2.pdn file 800 600 71d75552
+Untitled2.pdn 0 800 600 cb40e21b
+Untitled2.pdn 0,1 800 600 71d75552
+Untitled3.pdn 0,1 800 600 3d9a4735
+oldPDN3510.pdn 0,1 800 600 7e8dfeaa
+FlattenBlendTest.pdn file 800 600 de699c15
+FlattenBlendTest.pdn 0,1 800 600 ed87bb1a
+FlattenBlendTest.pdn 0,2 800 600 de56ba6c
+FlattenBlendTest.pdn 0,3 800 600 85168124
+FlattenBlendTest.pdn 0,4 800 600 cd4c0509
+FlattenBlendTest.pdn 0,5 800 600 da3efeda
+FlattenBlendTest.pdn 0,6 800 600 ba5db914
+FlattenBlendTest.pdn 0,7 800 600 a6752f33
+FlattenBlendTest.pdn 0,8 800 600 eb10aa81
+FlattenBlendTest.pdn 0,9 800 600 cd6367c4
+FlattenBlendTest.pdn 0,10 800 600 30897d93
+FlattenBlendTest.pdn 0,11 800 600 aa0df8b0
+FlattenBlendTest.pdn 0,12 800 600 42b43367
+FlattenBlendTest.pdn 0,13 800 600 de699c15

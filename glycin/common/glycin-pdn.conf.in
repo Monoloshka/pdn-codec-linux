@@ -1,0 +1,2 @@
+[loader:image/x-paintnet]
+Exec=@LOADERDIR@/glycin-pdn

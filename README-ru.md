@@ -1,89 +1,150 @@
-# Кодек .pdn (Paint.NET) для Linux
+# pdn-codec: файлы Paint.NET (.pdn) в Linux наравне с PNG и JPG
 
-Создано с помошью нейросети Claude.
+[English](README.md) | **Русский**
 
-Позволяет программам на Linux открывать файлы Paint.NET (`.pdn`) как обычные картинки
-и показывать для них миниатюры, как у `.png` и `.jpg`.
+Создано с помощью нейросети Claude.
 
-| Что | Как работает |
-|---|---|
-| **GTK / gdk-pixbuf** (Xviewer, Eye of GNOME, Nemo, Nautilus, Thunar, gThumb, Pix…) | модуль gdk-pixbuf `libpixbufloader-pdn.so` |
-| **Миниатюры** в файловых менеджерах | файл `pdn.thumbnailer` + программа `pdn-thumbnailer` |
-| **Qt5 / Qt6** (`QImage`, `QImageReader`, `QPixmap`) | плагин `QImageIOPlugin` `qpdn.so` |
-| **KDE** (Gwenview, Dolphin, digiKam, KolourPaint…) | тот же Qt-плагин; для миниатюр в Dolphin нужен `--kde` (см. ниже) |
-| Командная строка | `pdn2png файл.pdn результат.png` |
+Кодек встраивается в системные механизмы Linux, через которые программы работают с картинками.
+Поэтому `.pdn` открывают, сохраняют и показывают миниатюрами все программы, а не одна:
 
-Все слои сводятся в одно изображение с учётом видимости, непрозрачности и режима наложения
-каждого слоя (поддержаны все 14 режимов Paint.NET). Скрытые слои не рисуются, как и в самом Paint.NET.
+| Где | Через что | Что работает |
+|---|---|---|
+| **GTK**: Xviewer, Eye of GNOME, gThumb, Nemo, Nautilus, Thunar, Caja | модуль **gdk-pixbuf** | открытие, **сохранение** (Ctrl+S), печать |
+| **Обои**: Cinnamon, GNOME, MATE, Xfce | gdk-pixbuf | «Установить как фон», список в «Фоны рабочего стола» |
+| **Миниатюры** в файловых менеджерах | `pdn.thumbnailer` | значки-превью, как у PNG |
+| **Qt 5 и Qt 6**: Gwenview, Dolphin, KDE Plasma, LXQt, qimgv | плагин **QImageIOPlugin** | открытие, сохранение, обои KDE |
+| **GNOME «Изображения» (Loupe)** и другие программы на glycin | загрузчики **glycin** | открытие |
+| **Система** | тип `image/x-paintnet` | значок, «Открыть с помощью», двойной клик открывает просмотрщик |
+| **Командная строка** | `pdn2png`, `png2pdn` | конвертация в обе стороны |
+
+Все слои сводятся с учётом видимости, непрозрачности и всех 14 режимов наложения Paint.NET.
+Как у PNG и JPEG, передаётся разрешение (DPI). Сообщения переведены через gettext (сейчас есть
+русский), см. [`po/README.md`](po/README.md).
+
+> **Сохранение всегда даёт один слой.** Программы (Xviewer, Gwenview) передают кодеку плоскую
+> картинку, слоёв в ней уже нет. Если открыть многослойный файл в Xviewer и нажать Ctrl+S,
+> слои исходника пропадут, как и при сохранении .pdn в PNG. Если слои нужны, работайте с копией.
 
 ## Установка
 
-Нужны компилятор C, `make`, `pkg-config`, заголовки gdk-pixbuf и zlib. Для плагинов Qt ещё `cmake` и
-заголовки Qt5 и/или Qt6 (что есть, то и соберётся).
+### Linux Mint 22, Ubuntu 24.04 (готовые пакеты)
 
 ```sh
-# Debian / Ubuntu / Linux Mint:
-sudo apt install build-essential pkg-config libgdk-pixbuf-2.0-dev zlib1g-dev
-sudo apt install cmake qt6-base-dev qtbase5-dev        # по желанию, для Qt/KDE
-
-./install.sh            # соберёт и установит (попросит sudo)
+sudo apt install ./pdn-codec_1.1.0_amd64.deb ./qt6-image-formats-plugin-pdn_1.1.0_amd64.deb \
+                 ./glycin-loaders-pdn_1.1.0_amd64.deb
 ```
 
-Параметры: `--no-qt` (только GTK), `--kde` / `--no-kde` (определяется автоматически по `XDG_CURRENT_DESKTOP`).
-Затем перезапустите файловый менеджер: `nemo -q`, `nautilus -q` или `thunar -q`. Уже открытые просмотрщики
-тоже нужно перезапустить.
+Пакет Qt 5 (`qt5-image-formats-plugin-pdn`) нужен только для программ на Qt 5.
+Затем **выйдите из сеанса и войдите снова**: оболочка рабочего стола (обои) и файловый менеджер
+читают список форматов только при запуске. В Cinnamon можно просто нажать Ctrl+Alt+Esc.
 
-Удаление: `./uninstall.sh`.
+Удаление: `sudo apt remove pdn-codec qt6-image-formats-plugin-pdn glycin-loaders-pdn`.
 
-> gdk-pixbuf не умеет загружать модули из домашнего каталога, поэтому установка системная (`/usr`).
-> Для другого префикса: `make install PREFIX=/usr/local DESTDIR=...` (для пакетирования).
+### Arch Linux, Manjaro, EndeavourOS
 
-### Проверка
+```sh
+make dist && cp build/pdn-codec-1.1.0.tar.gz packaging/arch/ && cd packaging/arch
+makepkg -si
+```
+
+### Другие дистрибутивы
+
+Рецепты пакетов лежат в [`packaging/`](packaging/README.md): Debian/Ubuntu (`debian/`),
+Fedora/openSUSE (RPM), Arch, Alpine, Gentoo, Void, Slackware, SliTaz, Nix. Там же сказано,
+какие проверены, и почему нет Flatpak, Snap и AppImage.
+
+Собрать .deb самому (например, для Linux Mint 21 / Ubuntu 22.04):
+
+```sh
+sudo apt install build-essential debhelper cmake gettext pkgconf libgdk-pixbuf-2.0-dev \
+                 zlib1g-dev qt6-base-dev qtbase5-dev
+make dist && tar xzf build/pdn-codec-1.1.0.tar.gz && cd pdn-codec-1.1.0
+DEB_BUILD_PROFILES=pkg.pdn-codec.noglycin dpkg-buildpackage -us -uc -b
+```
+
+Загрузчикам glycin нужен Rust 1.93 или новее (`sudo apt install rustc-1.97 cargo-1.97 libseccomp-dev`)
+и интернет для зависимостей; тогда сборка идёт без `DEB_BUILD_PROFILES`.
+
+### Без пакета
+
+```sh
+./install.sh            # соберёт и поставит GTK-часть, плагины Qt (если есть заголовки)
+make glycin && sudo make install-glycin    # по желанию: загрузчики glycin
+```
+
+## Проверка
 
 ```sh
 xdg-mime query filetype файл.pdn                  # image/x-paintnet
-gdk-pixbuf-query-loaders | grep -i pdn            # модуль зарегистрирован
+gdk-pixbuf-query-loaders | grep -i pdn            # модуль gdk-pixbuf зарегистрирован
 pdn2png файл.pdn проверка.png                     # конвертация
 ```
 
-## Если миниатюр нет
+### Если что-то не работает
 
-1. Тип файла должен определяться как `image/x-paintnet` (команда выше). **Это важно:** gdk-pixbuf выбирает
-   модуль по MIME-типу из базы shared-mime-info, а не по первым байтам. Установщик регистрирует тип
-   (`/usr/share/mime/packages/paintnet.xml`) и запускает `update-mime-database`.
-2. Файловые менеджеры помнят неудачные попытки. Установщик чистит `~/.cache/thumbnails/fail`; вручную:
-   `rm -rf ~/.cache/thumbnails/fail && nemo -q`.
-3. В Nemo/Nautilus не должно быть выключено «Показывать миниатюры» (Настройки → Предпросмотр).
-4. Руками: `pdn-thumbnailer -s 128 файл.pdn /tmp/t.png`. Если тут ошибка, она подскажет причину.
-
-### KDE и Dolphin
-
-Плагин Qt даёт Gwenview и остальным открытие `.pdn`. Но Dolphin создаёт миниатюры только для типов из
-собственного списка. Для `image/x-paintnet` его там нет, зато KIO идёт вверх по цепочке родительских
-типов. Поэтому `--kde` ставит `paintnet-kde.xml`, где `.pdn` объявлен потомком `image/png`
-(файл от этого PNG не становится: открывается он по содержимому). Побочный эффект: для `.pdn` будут
-предлагаться программы, умеющие открывать PNG. Если это не нужно, не используйте `--kde`.
+* **Миниатюр нет.** Файловые менеджеры помнят неудачные попытки:
+  `rm -rf ~/.cache/thumbnails/fail && nemo -q`. И проверьте, что превью не выключены в настройках.
+* **Фон рабочего стола становится однотонным или .pdn нет в списке обоев.** Оболочка запущена
+  до установки кодека: выйдите из сеанса и войдите снова (в Cinnamon — Ctrl+Alt+Esc,
+  в KDE Plasma — `systemctl --user restart plasma-plasmashell`).
+* **Двойной клик не открывает просмотрщик.** Проверьте, что установлен
+  `/usr/share/mime/packages/paintnet-assoc.xml` (см. ниже) и `xdg-mime query filetype` выдаёт
+  `image/x-paintnet`.
 
 ## Как это устроено
 
-Всё ядро в одном файле `src/pdn.c` (C99 + zlib, около 1100 строк с комментариями), от GTK и Qt оно не зависит.
+* **`src/pdn.c`**: декодер на C99 + zlib (1200 строк), общий для всех частей.
+  Разбирает заголовок `PDN3`, граф объектов .NET BinaryFormatter (MS-NRBF) как обычные данные (без
+  исполнения кода) и сжатые слои после него, затем сводит слои формулой Paint.NET.
+  Есть ограничения размеров и защита от повреждённых файлов.
+* **`src/pdn_write.c`**: запись однослойного документа в том виде, в каком пишет Paint.NET 5.
+* **`src/io-pdn.c`**: модуль gdk-pixbuf (чтение, запись, `x-dpi`/`y-dpi`, `compression` 0–9).
+* **`qt/`**: плагин Qt 5/6 (чтение, запись, `dotsPerMeter`, `setCompression`).
+* **`glycin/`**: загрузчики glycin на Rust для протоколов «1+» и «2+» ([подробнее](glycin/README.md)).
+* **`src/pdn-thumbnailer.c`**: миниатюры, `pdn2png`, `png2pdn`. Для маленьких миниатюр берётся
+  превью, которое Paint.NET сам кладёт в файл: это мгновенно даже для огромных документов.
+* **`data/paintnet.xml.in`**: тип `image/x-paintnet` (то же имя, что даёт `file` из libmagic).
+* **`data/paintnet-assoc.xml`**: объявляет `.pdn` «потомком» `image/png`. Это штатный механизм
+  shared-mime-info: благодаря ему двойной клик открывает просмотрщик, назначенный для PNG,
+  а Dolphin строит миниатюры. Программы открывают файл по содержимому, так что PNG он от
+  этого не становится. Не нужно — `NO_ASSOC=1` при сборке.
 
-1. Файл начинается с `PDN3`, длины XML (3 байта) и XML-заголовка с размером и миниатюрой в base64.
-2. Дальше идёт граф объектов .NET `BinaryFormatter` (формат MS-NRBF). Он разбирается как обычные
-   данные: типы не загружаются, код не исполняется.
-3. Из графа берутся `Document → LayerList → BitmapLayer → Surface → MemoryBlock`.
-4. Пиксели слоёв лежат уже после графа кусками (gzip или без сжатия, номера кусков в любом порядке).
-5. Слои сводятся снизу вверх формулой Paint.NET `G = (a−ab)·A + (b−ab)·B + ab·F(A,B)`.
+## Тесты
 
-Для миниатюр размером до 256 px берётся встроенная миниатюра из файла (Paint.NET сам её кладёт): это
-мгновенно даже для огромных документов. Нужен размер больше или встроенной нет, значит слои сводятся
-заново. Принудительно: `pdn-thumbnailer --full`.
+```sh
+make check PYTHON=python3        # эталоны Paint.NET, модуль gdk-pixbuf, запись/чтение под ASan
+make check-c                     # то же без Python (запускается при сборке пакетов)
+tests/run_qt_test.sh файл.pdn тот_же_рисунок.png    # Qt 5 и Qt 6
+```
 
-Защита: проверяются все размеры и индексы, есть лимиты (до 65535 px по стороне, 268 Мпикс на слой,
-глубина вложенности, число объектов). Пиксели слоёв распаковываются по одному, а не все сразу.
+Необязательные тесты с настоящим окружением: `tests/test_cinnamon.py` (обои Cinnamon, код
+cinnamon-settings и libcinnamon-desktop) и `glycin/check*` (glycin как в Loupe).
 
-## Обнаруженные проблемы
+## Что проверено, а что нет
 
-Невозможность установить картинку в формате pdn в качестве фона рабочего стола в Linux Mint.
+Проверено в Ubuntu 24.04 (основа Linux Mint 22): gdk-pixbuf 2.42, Qt 5.15 и 6.4,
+libcinnamon-desktop 6.0, glycin 1.0.1 и glycin 4.0.5 (в песочнице bubblewrap + seccomp),
+установка и удаление пакетов через apt, реальные файлы пользователя во всех путях
+(отклонение от PNG из Paint.NET не больше 2 из 255).
 
-Невозможно сохранить поворот картинки pdn в Xviewer
+Проверено в EndeavourOS (Arch): gdk-pixbuf 2.44 (сборка на glycin), Qt 5.15 и 6.11, KDE Plasma 6.7,
+GCC 16; сборка `makepkg`, установка через pacman, обои Plasma.
+
+**Не проверено вживую**: сами программы Xviewer, Nemo, Loupe, Gwenview, Dolphin (проверены их
+библиотеки и их собственный код, а не окна программ). Файлы из Paint.NET 5.x на чтение
+(были 3.5, 3.36 и 4.19; запись повторяет формат Paint.NET 5.1, но открытие в самом Paint.NET
+не проверялось). Пакеты кроме .deb, .rpm и Arch — см. `packaging/README.md`.
+
+**Ограничения**: сохранение — один слой; метаданные кроме разрешения и цветовые профили не
+переносятся; изображение до 65535 пикселей по стороне.
+
+## Лицензия
+
+[zlib](LICENSE). Коротко:
+
+* с кодом можно делать что угодно, в том числе продавать и встраивать в свои программы;
+* нельзя выдавать себя за автора оригинала;
+* изменённая версия (форк) должна быть явно помечена как изменённая;
+* программа даётся «как есть», автор ни за что не отвечает и претензий не принимает.
+
+Тестовые файлы в `tests/data` взяты из pypdn и распространяются под MIT (`tests/data/LICENSE-pypdn.txt`).

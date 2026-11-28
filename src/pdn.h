@@ -7,7 +7,7 @@
  *   Пиксели слоёв в графе не лежат: у каждого MemoryBlock стоит флаг "deferred",
  *   а сами данные (BGRA, куски с gzip или без сжатия) идут сразу после MessageEnd.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: Zlib
  */
 #ifndef PDN_H
 #define PDN_H
@@ -34,7 +34,16 @@ typedef struct {
     int      n_layers;      /* всего слоёв в файле */
     int      has_alpha;     /* есть ли полупрозрачные пиксели */
     uint8_t *rgba;          /* width*height*4, RGBA, прямой (не premultiplied) альфа-канал */
+    double   dpi_x, dpi_y;  /* разрешение в точках на дюйм, 0 - не указано в файле */
 } PdnImage;
+
+/* Параметры записи. Инициализировать через PDN_ENCODE_OPTIONS_INIT, затем менять поля. */
+typedef struct {
+    double dpi_x, dpi_y;    /* разрешение; 0 - 96 dpi, как у нового документа Paint.NET */
+    int    compression;     /* 0..9 как у zlib/PNG (0 - без сжатия); -1 - по умолчанию (6) */
+} PdnEncodeOptions;
+
+#define PDN_ENCODE_OPTIONS_INIT { 0.0, 0.0, -1 }
 
 /* Быстрая проверка сигнатуры "PDN3". */
 int pdn_is_pdn(const uint8_t *data, size_t size);
@@ -52,6 +61,13 @@ PdnStatus pdn_decode_ex(const uint8_t *data, size_t size, PdnImage *out,
                         const uint8_t *layer_mask, int n_mask);
 
 void pdn_image_free(PdnImage *img);
+
+/* Запись: однослойный документ из RGBA (прямой альфа-канал, строки подряд, width*4 байт).
+ * opts может быть NULL. В *out_data возвращается буфер из malloc: освободить через free().
+ * Слои исходного документа тут не сохраняются: gdk-pixbuf и Qt передают одну плоскую картинку. */
+PdnStatus pdn_encode(const uint8_t *rgba, uint32_t width, uint32_t height,
+                     const PdnEncodeOptions *opts,
+                     uint8_t **out_data, size_t *out_len, char *err, size_t errlen);
 
 /* Только из XML-заголовка (быстро, без разбора слоёв). */
 PdnStatus pdn_header_info(const uint8_t *data, size_t size,

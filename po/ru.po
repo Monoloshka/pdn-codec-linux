@@ -1,0 +1,475 @@
+# Russian translations for pdn-codec package.
+# Copyright (C) 2026 pdn-codec contributors
+# This file is distributed under the same license as the pdn-codec package.
+# Перевод: pdn-codec contributors, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: pdn-codec 1.1.0\n"
+"Report-Msgid-Bugs-To: pdn-codec@users.noreply.github.com\n"
+"POT-Creation-Date: 2026-11-27 23:12+0500\n"
+"PO-Revision-Date: 2026-11-27 22:23+0500\n"
+"Last-Translator: pdn-codec contributors\n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: src/pdn.c:171 src/pdn.c:175 src/pdn.c:200 src/pdn.c:384 src/pdn.c:719
+#: src/pdn.c:815 src/pdn.c:1070 src/pdn_write.c:528 src/pdn-thumbnailer.c:119
+#, c-format
+msgid "out of memory"
+msgstr "недостаточно памяти"
+
+#: src/pdn.c:245
+#, c-format
+msgid "file is truncated (NRBF stream)"
+msgstr "файл обрезан (поток NRBF)"
+
+#: src/pdn.c:283
+#, c-format
+msgid "invalid string length"
+msgstr "некорректная длина строки"
+
+#: src/pdn.c:330
+#, c-format
+msgid "unknown NRBF primitive type (%d)"
+msgstr "неизвестный примитивный тип NRBF (%d)"
+
+#: src/pdn.c:338
+#, c-format
+msgid "too many objects in the file"
+msgstr "слишком много объектов в файле"
+
+#: src/pdn.c:402 src/pdn.c:476 src/pdn.c:488
+#, c-format
+msgid "array is too large"
+msgstr "слишком большой массив"
+
+#: src/pdn.c:409
+#, c-format
+msgid "MessageEnd inside an array"
+msgstr "MessageEnd внутри массива"
+
+#: src/pdn.c:422
+#, c-format
+msgid "nesting is too deep"
+msgstr "слишком глубокая вложенность"
+
+#: src/pdn.c:434
+#, c-format
+msgid "reference to an unknown class"
+msgstr "ссылка на неизвестный класс"
+
+#: src/pdn.c:445
+#, c-format
+msgid "invalid number of class members"
+msgstr "некорректное число членов класса"
+
+#: src/pdn.c:456
+#, c-format
+msgid "untyped class records (2/3) are not supported"
+msgstr "записи классов без типов (2/3) не поддерживаются"
+
+#: src/pdn.c:470
+#, c-format
+msgid "invalid array rank"
+msgstr "некорректный ранг массива"
+
+#: src/pdn.c:474 src/pdn.c:519 src/pdn.c:538
+#, c-format
+msgid "negative array length"
+msgstr "отрицательная длина массива"
+
+#: src/pdn.c:489 src/pdn.c:528
+#, c-format
+msgid "file is truncated (array)"
+msgstr "файл обрезан (массив)"
+
+#: src/pdn.c:545
+#, c-format
+msgid "unknown NRBF record (%u)"
+msgstr "неизвестная запись NRBF (%u)"
+
+#: src/pdn.c:707 src/pdn.c:710 src/pdn.c:714 src/pdn.c:725
+#, c-format
+msgid "pixel data is missing"
+msgstr "не хватает данных пикселей"
+
+#: src/pdn.c:711
+#, c-format
+msgid "unknown pixel block format (%u)"
+msgstr "неизвестный формат блока пикселей (%u)"
+
+#: src/pdn.c:728
+#, c-format
+msgid "file is truncated inside a pixel block"
+msgstr "файл обрезан внутри блока пикселей"
+
+#: src/pdn.c:734
+#, c-format
+msgid "invalid pixel chunk number"
+msgstr "неверный номер куска пикселей"
+
+#: src/pdn.c:740
+#, c-format
+msgid "pixel chunk is shorter than expected"
+msgstr "кусок пикселей короче ожидаемого"
+
+#: src/pdn.c:746
+#, c-format
+msgid "zlib error"
+msgstr "ошибка zlib"
+
+#: src/pdn.c:756
+#, c-format
+msgid "could not decompress a pixel chunk"
+msgstr "не удалось распаковать кусок пикселей"
+
+#: src/pdn.c:809
+msgid "ok"
+msgstr "ок"
+
+#: src/pdn.c:810
+msgid "not a Paint.NET file"
+msgstr "не файл Paint.NET"
+
+#: src/pdn.c:811 src/pdn.c:1014
+#, c-format
+msgid "file is truncated"
+msgstr "файл обрезан"
+
+#: src/pdn.c:812
+msgid "file is damaged"
+msgstr "файл повреждён"
+
+#: src/pdn.c:813
+msgid "unsupported file structure"
+msgstr "неподдерживаемая структура файла"
+
+#: src/pdn.c:814 src/pdn_write.c:529
+#, c-format
+msgid "image is too large"
+msgstr "изображение слишком большое"
+
+#: src/pdn.c:817
+msgid "error"
+msgstr "ошибка"
+
+#: src/pdn.c:1011
+#, c-format
+msgid "not a Paint.NET file (no PDN3 signature)"
+msgstr "не файл Paint.NET (нет сигнатуры PDN3)"
+
+#: src/pdn.c:1025
+#, c-format
+msgid "could not decompress the document"
+msgstr "не удалось распаковать документ"
+
+#: src/pdn.c:1029
+#, c-format
+msgid "unknown data format after the header"
+msgstr "неизвестный формат данных после заголовка"
+
+#: src/pdn.c:1051
+#, c-format
+msgid "the root object is not a Paint.NET document"
+msgstr "корневой объект не является документом Paint.NET"
+
+#: src/pdn.c:1055
+#, c-format
+msgid "invalid image size (%lld x %lld)"
+msgstr "некорректные размеры изображения (%lld x %lld)"
+
+#: src/pdn.c:1057
+#, c-format
+msgid "image is too large (%lld x %lld)"
+msgstr "изображение слишком большое (%lld x %lld)"
+
+#: src/pdn.c:1060
+#, c-format
+msgid "the document has no layer list"
+msgstr "в документе нет списка слоёв"
+
+#: src/pdn.c:1064
+#, c-format
+msgid "layer array not found"
+msgstr "не найден массив слоёв"
+
+#: src/pdn.c:1066
+#, c-format
+msgid "invalid number of layers (%lld)"
+msgstr "некорректное число слоёв (%lld)"
+
+#: src/pdn.c:1117 src/pdn.c:1158
+#, c-format
+msgid "layer is too large"
+msgstr "слой слишком большой"
+
+#: src/pdn.c:1120
+#, c-format
+msgid "invalid layer stride"
+msgstr "некорректная длина строки слоя (stride)"
+
+#: src/pdn.c:1130
+#, c-format
+msgid "out of memory for the image"
+msgstr "недостаточно памяти для изображения"
+
+#: src/pdn.c:1142
+#, c-format
+msgid "invalid pixel block length"
+msgstr "некорректная длина блока пикселей"
+
+#: src/pdn.c:1150
+#, c-format
+msgid "pixel block is too small for the layer"
+msgstr "блок пикселей слишком мал для слоя"
+
+#: src/pdn.c:1155
+#, c-format
+msgid "deferred pixels in a compressed document"
+msgstr "отложенные пиксели в сжатом документе"
+
+#: src/pdn.c:1160 src/pdn.c:1171
+#, c-format
+msgid "out of memory for a layer"
+msgstr "недостаточно памяти для слоя"
+
+#: src/pdn.c:1169
+#, c-format
+msgid "pixel block has no data"
+msgstr "блок пикселей без данных"
+
+#: src/pdn.c:1190
+#, c-format
+msgid "layer %d has no pixel data"
+msgstr "у слоя %d нет данных пикселей"
+
+#: src/pdn_write.c:277
+#, c-format
+msgid "image is too large to save as Paint.NET (at most 65535 px per side)"
+msgstr ""
+"изображение слишком большое для Paint.NET (не больше 65535 пикселей по "
+"стороне)"
+
+#: src/pdn_write.c:530
+#, c-format
+msgid "could not write the file"
+msgstr "не удалось записать файл"
+
+#: src/io-pdn.c:58
+msgid "The Paint.NET file is too large"
+msgstr "Файл Paint.NET слишком большой"
+
+#: src/io-pdn.c:89
+msgid "The Paint.NET file is empty"
+msgstr "Пустой файл Paint.NET"
+
+#. TRANSLATORS: %s is a detailed reason, e.g. "file is truncated"
+#: src/io-pdn.c:99 src/io-pdn.c:221
+#, c-format
+msgid "Paint.NET: %s"
+msgstr "Paint.NET: %s"
+
+#: src/io-pdn.c:109
+msgid "Image size is zero after scaling"
+msgstr "Нулевой размер после масштабирования"
+
+#: src/io-pdn.c:120
+msgid "Not enough memory to load the image"
+msgstr "Не хватило памяти для изображения"
+
+#: src/io-pdn.c:130
+msgid "Not enough memory to scale the image"
+msgstr "Не хватило памяти для масштабирования"
+
+#: src/io-pdn.c:159
+#, c-format
+msgid "Paint.NET: %s must be a number from 1 to 65536, not \"%s\""
+msgstr "Paint.NET: %s должно быть числом от 1 до 65536, а не «%s»"
+
+#: src/io-pdn.c:188
+#, c-format
+msgid "Paint.NET: compression must be a number from 0 to 9, not \"%s\""
+msgstr ""
+"Paint.NET: сжатие (compression) должно быть числом от 0 до 9, а не «%s»"
+
+#: src/io-pdn.c:208
+msgid "Paint.NET: unsupported pixel format (8-bit RGB or RGBA is required)"
+msgstr ""
+"Paint.NET: неподдерживаемый формат пикселей (нужен 8-битный RGB или RGBA)"
+
+#: src/io-pdn.c:239
+msgid "Paint.NET: could not write data to the file"
+msgstr "Paint.NET: не удалось записать данные в файл"
+
+#: src/io-pdn.c:296 data/paintnet.xml.in:8
+msgid "Paint.NET image"
+msgstr "Изображение Paint.NET"
+
+#: src/pdn-thumbnailer.c:70
+#, c-format
+msgid ""
+"Usage:\n"
+"  %s [-s SIZE] [--full] INPUT OUTPUT.png   make a thumbnail of a Paint.NET "
+"file\n"
+"  pdn2png INPUT OUTPUT.png                 convert .pdn to .png at full "
+"size\n"
+"  png2pdn INPUT OUTPUT.pdn                 convert any image to a one-layer ."
+"pdn\n"
+"\n"
+"Options:\n"
+"  -s SIZE       largest side of the thumbnail in pixels (0 = full size)\n"
+"  --full        ignore the thumbnail stored in the file, merge the layers "
+"again\n"
+"  -h, --help    show this help\n"
+"  --version     show the version\n"
+msgstr ""
+"Использование:\n"
+"  %s [-s РАЗМЕР] [--full] ВХОД ВЫХОД.png   миниатюра файла Paint.NET\n"
+"  pdn2png ВХОД ВЫХОД.png                   .pdn -> .png в полном размере\n"
+"  png2pdn ВХОД ВЫХОД.pdn                   любая картинка -> однослойный ."
+"pdn\n"
+"\n"
+"Параметры:\n"
+"  -s РАЗМЕР     большая сторона миниатюры в пикселях (0 = полный размер)\n"
+"  --full        не брать миниатюру из файла, свести слои заново\n"
+"  -h, --help    показать эту справку\n"
+"  --version     показать версию\n"
+
+#. TRANSLATORS: %1$s - program name, %2$s - file, %3$s - reason
+#: src/pdn-thumbnailer.c:93
+#, c-format
+msgid "%s: cannot open %s: %s\n"
+msgstr "%s: не удалось открыть %s: %s\n"
+
+#: src/pdn-thumbnailer.c:93
+msgid "not a local file"
+msgstr "не локальный файл"
+
+#: src/pdn-thumbnailer.c:125 src/pdn-thumbnailer.c:246
+#, c-format
+msgid "%s: cannot save %s: %s\n"
+msgstr "%s: не удалось сохранить %s: %s\n"
+
+#: src/pdn-thumbnailer.c:176
+#, c-format
+msgid "%s: cannot read %s: %s\n"
+msgstr "%s: не удалось прочитать %s: %s\n"
+
+#. TRANSLATORS: %1$s - program name, %2$s - file name
+#: src/pdn-thumbnailer.c:184
+#, c-format
+msgid "%s: %s is not a Paint.NET file\n"
+msgstr "%s: %s - не файл Paint.NET\n"
+
+#: src/pdn-thumbnailer.c:247
+msgid "scaling failed"
+msgstr "ошибка масштабирования"
+
+#: install.sh:37
+#, sh-format
+msgid "Unknown option: $arg"
+msgstr "Неизвестный параметр: $arg"
+
+#: install.sh:50
+msgid ""
+"  install: a C compiler, make, pkg-config, gettext, gdk-pixbuf-2.0 and zlib "
+"headers"
+msgstr ""
+"  установите: компилятор C, make, pkg-config, gettext, заголовки gdk-"
+"pixbuf-2.0 и zlib"
+
+#: install.sh:56
+#, sh-format
+msgid "Not found: $t"
+msgstr "Не найдено: $t"
+
+#: install.sh:58
+msgid "gdk-pixbuf-2.0 development files not found"
+msgstr "Не найдены заголовки gdk-pixbuf-2.0"
+
+#: install.sh:59
+msgid "zlib development files not found"
+msgstr "Не найдены заголовки zlib"
+
+#: install.sh:64
+msgid "1/3  Building (gdk-pixbuf loader and thumbnails)"
+msgstr "1/3  Сборка (модуль gdk-pixbuf и миниатюры)"
+
+#: install.sh:69
+msgid "2/3  Building Qt plugins"
+msgstr "2/3  Сборка плагинов Qt"
+
+#: install.sh:77 install.sh:103
+#, sh-format
+msgid "build failed, see $log"
+msgstr "сборка не удалась, см. $log"
+
+#: install.sh:80
+msgid "development files not found, skipped"
+msgstr "не найдены заголовки разработки, пропускаю"
+
+#: install.sh:84
+msgid "cmake not found, Qt plugins skipped"
+msgstr "cmake не найден, плагины Qt пропущены"
+
+#: install.sh:86
+msgid "No Qt plugin was built; the GTK part will still be installed."
+msgstr "Плагины Qt не собраны; часть для GTK всё равно будет установлена."
+
+#: install.sh:88
+msgid "2/3  Qt skipped (--no-qt)"
+msgstr "2/3  Qt пропущен (--no-qt)"
+
+#: install.sh:101
+msgid "Building glycin loaders (GNOME Image Viewer)"
+msgstr "Сборка загрузчиков glycin (GNOME «Изображения»)"
+
+#: install.sh:105
+msgid ""
+"skipped (needs Rust 1.93 or newer and libseccomp: sudo apt install "
+"rustc-1.97 cargo-1.97 libseccomp-dev)"
+msgstr ""
+"пропущено (нужны Rust 1.93 или новее и libseccomp: sudo apt install "
+"rustc-1.97 cargo-1.97 libseccomp-dev)"
+
+#: install.sh:109
+msgid "3/3  Installing (administrator rights are required)"
+msgstr "3/3  Установка (нужны права администратора)"
+
+#: install.sh:126
+msgid "Done."
+msgstr "Готово."
+
+#: install.sh:128
+msgid ""
+"Restart the file manager (nemo -q, nautilus -q or thunar -q) and any open "
+"image viewers."
+msgstr ""
+"Перезапустите файловый менеджер (nemo -q, nautilus -q или thunar -q) и "
+"открытые просмотрщики изображений."
+
+#: install.sh:131
+msgid ""
+"Wallpaper: the desktop reads the list of image formats only at login, so log "
+"out and log in again (in Cinnamon you can also press Ctrl+Alt+Esc)."
+msgstr ""
+"Обои: рабочий стол читает список форматов изображений только при входе, "
+"поэтому выйдите из сеанса и войдите снова (в Cinnamon можно просто нажать "
+"Ctrl+Alt+Esc)."
+
+#: install.sh:133
+msgid ""
+"Check:  xdg-mime query filetype FILE.pdn   (should print image/x-paintnet)"
+msgstr ""
+"Проверка:  xdg-mime query filetype ФАЙЛ.pdn   (должно вывести image/x-"
+"paintnet)"
+
+#: uninstall.sh:18
+msgid "Removed. Restart the file manager."
+msgstr "Удалено. Перезапустите файловый менеджер."

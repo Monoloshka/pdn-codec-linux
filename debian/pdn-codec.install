@@ -1,0 +1,11 @@
+usr/bin/pdn-thumbnailer
+usr/bin/pdn2png
+usr/bin/png2pdn
+usr/lib/*/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-pdn.so
+usr/share/locale/*/LC_MESSAGES/pdn-codec.mo
+usr/share/mime/packages/paintnet-assoc.xml
+usr/share/mime/packages/paintnet.xml
+usr/share/thumbnailers/pdn.thumbnailer
+usr/share/man/man1/pdn-thumbnailer.1
+usr/share/man/man1/pdn2png.1
+usr/share/man/man1/png2pdn.1

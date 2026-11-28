@@ -23,7 +23,7 @@ os.environ["GDK_PIXBUF_MODULE_FILE"] = tmp.name
 # должен быть в базе. Регистрируем его во временном XDG_DATA_HOME (системную базу не трогаем).
 xdg = tempfile.mkdtemp()
 os.makedirs(os.path.join(xdg, "mime", "packages"))
-shutil.copy(os.path.join(ROOT, "data", "paintnet.xml"), os.path.join(xdg, "mime", "packages"))
+shutil.copy(os.path.join(ROOT, "build", "paintnet.xml"), os.path.join(xdg, "mime", "packages"))
 subprocess.run(["update-mime-database", os.path.join(xdg, "mime")], check=True, capture_output=True)
 os.environ["XDG_DATA_HOME"] = xdg
 
@@ -82,6 +82,66 @@ try:
     check("обрезанный .pdn даёт ошибку", False)
 except GLib.Error as e:
     check("обрезанный .pdn даёт ошибку", True, f"({e.message})")
+
+# ---------- разрешение, как у PNG/JPEG ----------
+check("x-dpi / y-dpi после загрузки", pb.get_option("x-dpi") == "96" and pb.get_option("y-dpi") == "96",
+      f"{pb.get_option('x-dpi')} x {pb.get_option('y-dpi')}")
+
+# ---------- сохранение (Xviewer по Ctrl+S, кэш обоев Cinnamon/GNOME) ----------
+from gi.repository import Gio
+check("формат помечен как доступный для записи", fmts["pdn"].is_writable())
+check("is_save_option_supported(x-dpi, compression)",
+      fmts["pdn"].is_save_option_supported("x-dpi") and fmts["pdn"].is_save_option_supported("compression"))
+
+def same(a, b):
+    return (a.get_width(), a.get_height(), a.get_n_channels()) == (b.get_width(), b.get_height(), b.get_n_channels()) \
+        and a.get_pixels() == b.get_pixels()
+
+src = GdkPixbuf.Pixbuf.new_from_file(path)
+flipped = src.flip(True)                      # «Отразить по горизонтали» в Xviewer
+with tempfile.TemporaryDirectory() as d:
+    p1 = os.path.join(d, "out.pdn")
+    flipped.savev(p1, "pdn", [], [])
+    back = GdkPixbuf.Pixbuf.new_from_file(p1)
+    check("savev в файл (Ctrl+S)", os.path.getsize(p1) > 1000 and same(back, flipped))
+
+    ok_, buf = flipped.save_to_bufferv("pdn", [], [])
+    check("save_to_bufferv (через callback)", ok_ and buf[:4] == b"PDN3")
+    ld2 = GdkPixbuf.PixbufLoader(); ld2.write(buf); ld2.close()
+    check("записанное читается назад как есть", same(ld2.get_pixbuf(), flipped))
+
+    ms = Gio.MemoryOutputStream.new_resizable()
+    flipped.save_to_streamv(ms, "pdn", [], [], None)
+    ms.close(None)
+    streamed = ms.steal_as_bytes().get_data()
+    ld3 = GdkPixbuf.PixbufLoader(); ld3.write(streamed); ld3.close()
+    check("save_to_streamv в GIO-поток (как Xviewer)", streamed[:4] == b"PDN3" and same(ld3.get_pixbuf(), flipped))
+
+    rgba = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 37, 19)
+    rgba.fill(0x336699cc)
+    p2 = os.path.join(d, "alpha.pdn"); rgba.savev(p2, "pdn", [], [])
+    back2 = GdkPixbuf.Pixbuf.new_from_file(p2)
+    check("RGBA с прозрачностью сохраняется", back2.get_has_alpha() and same(back2, rgba))
+
+    p3 = os.path.join(d, "dpi.pdn")
+    rgba.savev(p3, "pdn", ["x-dpi", "y-dpi", "compression"], ["300", "150", "9"])
+    b3 = GdkPixbuf.Pixbuf.new_from_file(p3)
+    check("сохранение с x-dpi=300, y-dpi=150", (b3.get_option("x-dpi"), b3.get_option("y-dpi")) == ("300", "150"))
+    p4 = os.path.join(d, "keep.pdn")
+    b3.savev(p4, "pdn", [], [])
+    check("разрешение сохраняется при пересохранении без параметров",
+          GdkPixbuf.Pixbuf.new_from_file(p4).get_option("x-dpi") == "300")
+    try:
+        rgba.savev(os.path.join(d, "bad.pdn"), "pdn", ["compression"], ["12"])
+        check("неверный compression отклоняется", False)
+    except GLib.Error as e:
+        check("неверный compression отклоняется", e.matches(GdkPixbuf.PixbufError.quark(), GdkPixbuf.PixbufError.BAD_OPTION), f"({e.message})")
+
+    # gnome-bg.c (обои Cinnamon/GNOME/MATE): кэш уменьшенной копии в том же формате, файл БЕЗ расширения
+    fmt = GdkPixbuf.Pixbuf.get_file_info(path)[0].get_name()
+    cache = os.path.join(d, "0_1_1920_1080_" + "0123456789abcdef0123456789abcdef")
+    src.savev(cache, fmt, [], [])
+    check("кэш обоев (файл без расширения): сохранить и прочитать", same(GdkPixbuf.Pixbuf.new_from_file(cache), src), f"формат={fmt}")
 
 os.unlink(tmp.name)
 shutil.rmtree(xdg, ignore_errors=True)
