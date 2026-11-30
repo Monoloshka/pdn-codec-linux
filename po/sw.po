@@ -1,0 +1,498 @@
+# Swahili translations for pdn-pixbuf package.
+# Copyright (C) 2026 THE pdn-pixbuf'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the pdn-pixbuf package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: pdn-pixbuf 1.2.0\n"
+"Report-Msgid-Bugs-To: pdn-pixbuf@users.noreply.github.com\n"
+"POT-Creation-Date: 2026-11-30 02:22+0500\n"
+"PO-Revision-Date: 2026-11-29 01:06+0500\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: sw_KE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/pdn.c:171 src/pdn.c:175 src/pdn.c:200 src/pdn.c:384 src/pdn.c:719
+#: src/pdn.c:815 src/pdn.c:1113 src/pdn.c:1116 src/pdn.c:1138
+#: src/pdn_write.c:591 src/pdn-thumbnailer.c:166
+#, c-format
+msgid "out of memory"
+msgstr "kumbukumbu haitoshi"
+
+#: src/pdn.c:245
+#, c-format
+msgid "file is truncated (NRBF stream)"
+msgstr "faili limekatika (mtiririko wa NRBF)"
+
+#: src/pdn.c:283
+#, c-format
+msgid "invalid string length"
+msgstr "urefu wa mfuatano si sahihi"
+
+#: src/pdn.c:330
+#, c-format
+msgid "unknown NRBF primitive type (%d)"
+msgstr "aina ya msingi ya NRBF isiyojulikana (%d)"
+
+#: src/pdn.c:338
+#, c-format
+msgid "too many objects in the file"
+msgstr "vitu vingi mno katika faili"
+
+#: src/pdn.c:402 src/pdn.c:476 src/pdn.c:488
+#, c-format
+msgid "array is too large"
+msgstr "safu ni kubwa mno"
+
+#: src/pdn.c:409
+#, c-format
+msgid "MessageEnd inside an array"
+msgstr "MessageEnd ndani ya safu"
+
+#: src/pdn.c:422
+#, c-format
+msgid "nesting is too deep"
+msgstr "uwekaji ndani ni wa kina mno"
+
+#: src/pdn.c:434
+#, c-format
+msgid "reference to an unknown class"
+msgstr "rejeo kwa darasa lisilojulikana"
+
+#: src/pdn.c:445
+#, c-format
+msgid "invalid number of class members"
+msgstr "idadi ya wanachama wa darasa si sahihi"
+
+#: src/pdn.c:456
+#, c-format
+msgid "untyped class records (2/3) are not supported"
+msgstr "rekodi za darasa zisizo na aina (2/3) hazitumiki"
+
+#: src/pdn.c:470
+#, c-format
+msgid "invalid array rank"
+msgstr "daraja la safu si sahihi"
+
+#: src/pdn.c:474 src/pdn.c:519 src/pdn.c:538
+#, c-format
+msgid "negative array length"
+msgstr "urefu hasi wa safu"
+
+#: src/pdn.c:489 src/pdn.c:528
+#, c-format
+msgid "file is truncated (array)"
+msgstr "faili limekatika (safu)"
+
+#: src/pdn.c:545
+#, c-format
+msgid "unknown NRBF record (%u)"
+msgstr "rekodi ya NRBF isiyojulikana (%u)"
+
+#: src/pdn.c:707 src/pdn.c:710 src/pdn.c:714 src/pdn.c:725
+#, c-format
+msgid "pixel data is missing"
+msgstr "data ya pikseli haipo"
+
+#: src/pdn.c:711
+#, c-format
+msgid "unknown pixel block format (%u)"
+msgstr "muundo wa kizuizi cha pikseli usiojulikana (%u)"
+
+#: src/pdn.c:728
+#, c-format
+msgid "file is truncated inside a pixel block"
+msgstr "faili limekatika ndani ya kizuizi cha pikseli"
+
+#: src/pdn.c:734
+#, c-format
+msgid "invalid pixel chunk number"
+msgstr "namba ya kipande cha pikseli si sahihi"
+
+#: src/pdn.c:740
+#, c-format
+msgid "pixel chunk is shorter than expected"
+msgstr "kipande cha pikseli ni kifupi kuliko ilivyotarajiwa"
+
+#: src/pdn.c:746
+#, c-format
+msgid "zlib error"
+msgstr "hitilafu ya zlib"
+
+#: src/pdn.c:756
+#, c-format
+msgid "could not decompress a pixel chunk"
+msgstr "imeshindwa kufungua kipande cha pikseli kilichobanwa"
+
+#: src/pdn.c:809
+msgid "ok"
+msgstr "sawa"
+
+#: src/pdn.c:810
+msgid "not a Paint.NET file"
+msgstr "si faili la Paint.NET"
+
+#: src/pdn.c:811 src/pdn.c:1057
+#, c-format
+msgid "file is truncated"
+msgstr "faili limekatika"
+
+#: src/pdn.c:812
+msgid "file is damaged"
+msgstr "faili limeharibika"
+
+#: src/pdn.c:813
+msgid "unsupported file structure"
+msgstr "muundo wa faili hautumiki"
+
+#: src/pdn.c:814 src/pdn_write.c:592
+#, c-format
+msgid "image is too large"
+msgstr "picha ni kubwa mno"
+
+#: src/pdn.c:817
+msgid "error"
+msgstr "hitilafu"
+
+#: src/pdn.c:1054
+#, c-format
+msgid "not a Paint.NET file (no PDN3 signature)"
+msgstr "si faili la Paint.NET (hakuna saini ya PDN3)"
+
+#: src/pdn.c:1068
+#, c-format
+msgid "could not decompress the document"
+msgstr "imeshindwa kufungua hati iliyobanwa"
+
+#: src/pdn.c:1072
+#, c-format
+msgid "unknown data format after the header"
+msgstr "muundo wa data usiojulikana baada ya kichwa"
+
+#: src/pdn.c:1094
+#, c-format
+msgid "the root object is not a Paint.NET document"
+msgstr "kitu cha mzizi si hati ya Paint.NET"
+
+#: src/pdn.c:1098
+#, c-format
+msgid "invalid image size (%lld x %lld)"
+msgstr "ukubwa wa picha si sahihi (%lld x %lld)"
+
+#: src/pdn.c:1100
+#, c-format
+msgid "image is too large (%lld x %lld)"
+msgstr "picha ni kubwa mno (%lld x %lld)"
+
+#: src/pdn.c:1103
+#, c-format
+msgid "the document has no layer list"
+msgstr "hati haina orodha ya tabaka"
+
+#: src/pdn.c:1107
+#, c-format
+msgid "layer array not found"
+msgstr "safu ya tabaka haikupatikana"
+
+#: src/pdn.c:1109
+#, c-format
+msgid "invalid number of layers (%lld)"
+msgstr "idadi ya tabaka si sahihi (%lld)"
+
+#: src/pdn.c:1171 src/pdn.c:1221
+#, c-format
+msgid "layer is too large"
+msgstr "tabaka ni kubwa mno"
+
+#: src/pdn.c:1174
+#, c-format
+msgid "invalid layer stride"
+msgstr "urefu wa mstari wa tabaka si sahihi"
+
+#: src/pdn.c:1192
+#, c-format
+msgid "out of memory for the image"
+msgstr "kumbukumbu haitoshi kwa picha"
+
+#: src/pdn.c:1205
+#, c-format
+msgid "invalid pixel block length"
+msgstr "urefu wa kizuizi cha pikseli si sahihi"
+
+#: src/pdn.c:1213
+#, c-format
+msgid "pixel block is too small for the layer"
+msgstr "kizuizi cha pikseli ni kidogo mno kwa tabaka"
+
+#: src/pdn.c:1218
+#, c-format
+msgid "deferred pixels in a compressed document"
+msgstr "pikseli zilizoahirishwa katika hati iliyobanwa"
+
+#: src/pdn.c:1223 src/pdn.c:1234 src/pdn.c:1243 src/pdn.c:1272
+#, c-format
+msgid "out of memory for a layer"
+msgstr "kumbukumbu haitoshi kwa tabaka"
+
+#: src/pdn.c:1232
+#, c-format
+msgid "pixel block has no data"
+msgstr "kizuizi cha pikseli hakina data"
+
+#: src/pdn.c:1259
+#, c-format
+msgid "layer %d has no pixel data"
+msgstr "tabaka %d halina data ya pikseli"
+
+#: src/pdn_write.c:284 src/pdn_write.c:593 src/pdn_write.c:615
+#, c-format
+msgid "could not write the file"
+msgstr "imeshindwa kuandika faili"
+
+#: src/pdn_write.c:289
+#, c-format
+msgid "image is too large to save as Paint.NET (at most 65535 px per side)"
+msgstr ""
+"picha ni kubwa mno kuhifadhiwa kama Paint.NET (si zaidi ya px 65535 kwa kila "
+"upande)"
+
+#: src/io-pdn.c:73
+msgid "The Paint.NET file is too large"
+msgstr "Faili la Paint.NET ni kubwa mno"
+
+#: src/io-pdn.c:154 src/io-pdn.c:172 src/io-pdn.c:216
+msgid "Image size is zero after scaling"
+msgstr "Ukubwa wa picha ni sifuri baada ya kubadilisha ukubwa"
+
+#: src/io-pdn.c:159
+msgid "The Paint.NET file is empty"
+msgstr "Faili la Paint.NET ni tupu"
+
+#: src/io-pdn.c:183 src/io-pdn.c:243
+msgid "Not enough memory to scale the image"
+msgstr "Kumbukumbu haitoshi kubadilisha ukubwa wa picha"
+
+#. TRANSLATORS: %s is a detailed reason, e.g. "file is truncated"
+#: src/io-pdn.c:198 src/io-pdn.c:576
+#, c-format
+msgid "Paint.NET: %s"
+msgstr "Paint.NET: %s"
+
+#: src/io-pdn.c:233
+msgid "Not enough memory to load the image"
+msgstr "Kumbukumbu haitoshi kupakia picha"
+
+#: src/io-pdn.c:273
+#, c-format
+msgid "Paint.NET: %s must be a number from 1 to 65536, not \"%s\""
+msgstr "Paint.NET: %s lazima iwe namba kutoka 1 hadi 65536, si \"%s\""
+
+#: src/io-pdn.c:302
+#, c-format
+msgid "Paint.NET: compression must be a number from 0 to 9, not \"%s\""
+msgstr "Paint.NET: compression lazima iwe namba kutoka 0 hadi 9, si \"%s\""
+
+#. TRANSLATORS: desktop notification title
+#: src/io-pdn.c:341
+msgid "Paint.NET layers were merged"
+msgstr "Tabaka za Paint.NET zimeunganishwa"
+
+#. TRANSLATORS: desktop notification text, %d is the number of layers in the original file
+#: src/io-pdn.c:343
+#, c-format
+msgid ""
+"The changes could not be stored as a separate layer (part of the image was "
+"made more transparent), so the image was saved as a single layer. The %d "
+"layers of the original file were merged into one and can no longer be edited "
+"separately."
+msgstr ""
+"Mabadiliko hayakuweza kuhifadhiwa kama tabaka tofauti (sehemu ya picha "
+"ilifanywa kuwa angavu zaidi), kwa hiyo picha ilihifadhiwa kama tabaka moja. "
+"Tabaka za faili asili (%d) ziliunganishwa kuwa moja na haziwezi tena "
+"kuhaririwa kando."
+
+#. TRANSLATORS: desktop notification title
+#: src/io-pdn.c:356
+msgid "Paint.NET: changes saved on a new layer"
+msgstr "Paint.NET: mabadiliko yamehifadhiwa kwenye tabaka jipya"
+
+#. TRANSLATORS: desktop notification text; %d is the number of layers, %s is the layer name
+#: src/io-pdn.c:358
+#, c-format
+msgid ""
+"The %d layers of the file were kept, and the changes were saved as a "
+"separate top layer \"%s\". It can be edited, hidden or deleted in Paint.NET."
+msgstr ""
+"Tabaka za faili (%d) zilihifadhiwa, na mabadiliko yalihifadhiwa kama tabaka "
+"tofauti la juu \"%s\". Linaweza kuhaririwa, kufichwa au kufutwa katika Paint."
+"NET."
+
+#. TRANSLATORS: name of the layer that receives the changes made to a multi-layer image
+#: src/io-pdn.c:469 src/io-pdn.c:559
+msgid "Edits"
+msgstr "Mabadiliko"
+
+#. TRANSLATORS: desktop notification title
+#: src/io-pdn.c:530
+msgid "Paint.NET layers will be lost when saving"
+msgstr "Tabaka za Paint.NET zitapotea wakati wa kuhifadhi"
+
+#. TRANSLATORS: desktop notification text; %s is the program name, %d is the number of layers
+#: src/io-pdn.c:532
+#, c-format
+msgid ""
+"%s saves .pdn files as PNG pictures. If you save this file, its %d layers "
+"will be merged into one. To keep the original with its layers, save the "
+"result under a different name, for example with the .png extension."
+msgstr ""
+"%s huhifadhi faili za .pdn kama picha za PNG. Ukihifadhi faili hili, tabaka "
+"zake (%d) zitaunganishwa kuwa moja. Ili kuhifadhi faili asili pamoja na "
+"tabaka zake, hifadhi matokeo kwa jina tofauti, kwa mfano kwa kiendelezi .png."
+
+#: src/io-pdn.c:550
+msgid "Paint.NET: unsupported pixel format (8-bit RGB or RGBA is required)"
+msgstr ""
+"Paint.NET: muundo wa pikseli hautumiki (RGB au RGBA ya biti 8 inahitajika)"
+
+#: src/io-pdn.c:594
+msgid "Paint.NET: could not write data to the file"
+msgstr "Paint.NET: imeshindwa kuandika data kwenye faili"
+
+#: src/io-pdn.c:651 data/paintnet.xml.in:8
+msgid "Paint.NET image"
+msgstr "Picha ya Paint.NET"
+
+#: src/pdn-thumbnailer.c:117
+#, c-format
+msgid ""
+"Usage:\n"
+"  %s [-s SIZE] [--full] INPUT OUTPUT.png   make a thumbnail of a Paint.NET "
+"file\n"
+"  pdn2png INPUT OUTPUT.png                 convert .pdn to .png at full "
+"size\n"
+"  png2pdn INPUT OUTPUT.pdn                 convert any image to a one-layer ."
+"pdn\n"
+"\n"
+"Options:\n"
+"  -s SIZE       largest side of the thumbnail in pixels (0 = full size)\n"
+"  --full        ignore the thumbnail stored in the file, merge the layers "
+"again\n"
+"  -h, --help    show this help\n"
+"  --version     show the version\n"
+msgstr ""
+"Matumizi:\n"
+"  %s [-s UKUBWA] [--full] INGIZO TOKEO.png   tengeneza kijipicha cha faili "
+"la Paint.NET\n"
+"  pdn2png INGIZO TOKEO.png                   badilisha .pdn kuwa .png kwa "
+"ukubwa kamili\n"
+"  png2pdn INGIZO TOKEO.pdn                   badilisha picha yoyote kuwa ."
+"pdn ya tabaka moja\n"
+"\n"
+"Chaguo:\n"
+"  -s UKUBWA     upande mrefu zaidi wa kijipicha kwa pikseli (0 = ukubwa "
+"kamili)\n"
+"  --full        puuza kijipicha kilichohifadhiwa ndani ya faili, unganisha "
+"tabaka upya\n"
+"  -h, --help    onyesha msaada huu\n"
+"  --version     onyesha toleo\n"
+
+#. TRANSLATORS: %1$s - program name, %2$s - file, %3$s - reason
+#: src/pdn-thumbnailer.c:140
+#, c-format
+msgid "%s: cannot open %s: %s\n"
+msgstr "%s: haiwezi kufungua %s: %s\n"
+
+#: src/pdn-thumbnailer.c:140
+msgid "not a local file"
+msgstr "si faili la ndani"
+
+#: src/pdn-thumbnailer.c:172 src/pdn-thumbnailer.c:308
+#, c-format
+msgid "%s: cannot save %s: %s\n"
+msgstr "%s: haiwezi kuhifadhi %s: %s\n"
+
+#: src/pdn-thumbnailer.c:223
+#, c-format
+msgid "%s: cannot read %s: %s\n"
+msgstr "%s: haiwezi kusoma %s: %s\n"
+
+#. TRANSLATORS: %1$s - program name, %2$s - file name
+#: src/pdn-thumbnailer.c:245
+#, c-format
+msgid "%s: %s is not a Paint.NET file\n"
+msgstr "%s: %s si faili la Paint.NET\n"
+
+#: src/pdn-thumbnailer.c:309
+msgid "scaling failed"
+msgstr "kubadilisha ukubwa kumeshindwa"
+
+#: install.sh:33
+#, sh-format
+msgid "Unknown option: $arg"
+msgstr "Chaguo lisilojulikana: $arg"
+
+#: install.sh:42
+msgid ""
+"  install: a C compiler, make, pkg-config, gettext, gdk-pixbuf-2.0 and zlib "
+"headers"
+msgstr ""
+"  sakinisha: kikusanyaji cha C, make, pkg-config, gettext, na faili za "
+"uundaji za gdk-pixbuf-2.0 na zlib"
+
+#: install.sh:48
+#, sh-format
+msgid "Not found: $t"
+msgstr "Haikupatikana: $t"
+
+#: install.sh:50
+msgid "gdk-pixbuf-2.0 development files not found"
+msgstr "Faili za uundaji za gdk-pixbuf-2.0 hazikupatikana"
+
+#: install.sh:51
+msgid "zlib development files not found"
+msgstr "Faili za uundaji za zlib hazikupatikana"
+
+#: install.sh:56
+msgid "1/2  Building (gdk-pixbuf loader and thumbnails)"
+msgstr "1/2  Inajenga (kipakiaji cha gdk-pixbuf na vijipicha)"
+
+#: install.sh:59
+msgid "2/2  Installing (administrator rights are required)"
+msgstr "2/2  Inasakinisha (haki za msimamizi zinahitajika)"
+
+#: install.sh:65
+msgid "Done."
+msgstr "Imekamilika."
+
+#: install.sh:67
+msgid ""
+"Restart the file manager (nemo -q, nautilus -q or thunar -q) and any open "
+"image viewers."
+msgstr ""
+"Anzisha upya kidhibiti faili (nemo -q, nautilus -q au thunar -q) na "
+"vitazamaji picha vyovyote vilivyofunguliwa."
+
+#: install.sh:70
+msgid ""
+"Wallpaper: the desktop reads the list of image formats only at login, so log "
+"out and log in again (in Cinnamon you can also press Ctrl+Alt+Esc)."
+msgstr ""
+"Mandhari: eneo-kazi husoma orodha ya miundo ya picha wakati wa kuingia tu, "
+"kwa hiyo toka na uingie tena (katika Cinnamon unaweza pia kubonyeza "
+"Ctrl+Alt+Esc)."
+
+#: install.sh:72
+msgid ""
+"Check:  xdg-mime query filetype FILE.pdn   (should print image/x-paintnet)"
+msgstr ""
+"Kagua:  xdg-mime query filetype FAILI.pdn   (inapaswa kuonyesha image/x-"
+"paintnet)"
+
+#: uninstall.sh:23
+msgid "Removed. Restart the file manager."
+msgstr "Imeondolewa. Anzisha upya kidhibiti faili."

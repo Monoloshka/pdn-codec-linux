@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Zlib
+[Thumbnailer Entry]
+TryExec=@BINDIR@/pdn-thumbnailer
+Exec=@BINDIR@/pdn-thumbnailer -s %s %u %o
+MimeType=image/x-paintnet;

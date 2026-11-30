@@ -1,0 +1,461 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the pdn-pixbuf package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: pdn-pixbuf 1.2.0\n"
+"Report-Msgid-Bugs-To: pdn-pixbuf@users.noreply.github.com\n"
+"POT-Creation-Date: 2026-11-30 02:22+0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/pdn.c:171 src/pdn.c:175 src/pdn.c:200 src/pdn.c:384 src/pdn.c:719
+#: src/pdn.c:815 src/pdn.c:1113 src/pdn.c:1116 src/pdn.c:1138
+#: src/pdn_write.c:591 src/pdn-thumbnailer.c:166
+#, c-format
+msgid "out of memory"
+msgstr ""
+
+#: src/pdn.c:245
+#, c-format
+msgid "file is truncated (NRBF stream)"
+msgstr ""
+
+#: src/pdn.c:283
+#, c-format
+msgid "invalid string length"
+msgstr ""
+
+#: src/pdn.c:330
+#, c-format
+msgid "unknown NRBF primitive type (%d)"
+msgstr ""
+
+#: src/pdn.c:338
+#, c-format
+msgid "too many objects in the file"
+msgstr ""
+
+#: src/pdn.c:402 src/pdn.c:476 src/pdn.c:488
+#, c-format
+msgid "array is too large"
+msgstr ""
+
+#: src/pdn.c:409
+#, c-format
+msgid "MessageEnd inside an array"
+msgstr ""
+
+#: src/pdn.c:422
+#, c-format
+msgid "nesting is too deep"
+msgstr ""
+
+#: src/pdn.c:434
+#, c-format
+msgid "reference to an unknown class"
+msgstr ""
+
+#: src/pdn.c:445
+#, c-format
+msgid "invalid number of class members"
+msgstr ""
+
+#: src/pdn.c:456
+#, c-format
+msgid "untyped class records (2/3) are not supported"
+msgstr ""
+
+#: src/pdn.c:470
+#, c-format
+msgid "invalid array rank"
+msgstr ""
+
+#: src/pdn.c:474 src/pdn.c:519 src/pdn.c:538
+#, c-format
+msgid "negative array length"
+msgstr ""
+
+#: src/pdn.c:489 src/pdn.c:528
+#, c-format
+msgid "file is truncated (array)"
+msgstr ""
+
+#: src/pdn.c:545
+#, c-format
+msgid "unknown NRBF record (%u)"
+msgstr ""
+
+#: src/pdn.c:707 src/pdn.c:710 src/pdn.c:714 src/pdn.c:725
+#, c-format
+msgid "pixel data is missing"
+msgstr ""
+
+#: src/pdn.c:711
+#, c-format
+msgid "unknown pixel block format (%u)"
+msgstr ""
+
+#: src/pdn.c:728
+#, c-format
+msgid "file is truncated inside a pixel block"
+msgstr ""
+
+#: src/pdn.c:734
+#, c-format
+msgid "invalid pixel chunk number"
+msgstr ""
+
+#: src/pdn.c:740
+#, c-format
+msgid "pixel chunk is shorter than expected"
+msgstr ""
+
+#: src/pdn.c:746
+#, c-format
+msgid "zlib error"
+msgstr ""
+
+#: src/pdn.c:756
+#, c-format
+msgid "could not decompress a pixel chunk"
+msgstr ""
+
+#: src/pdn.c:809
+msgid "ok"
+msgstr ""
+
+#: src/pdn.c:810
+msgid "not a Paint.NET file"
+msgstr ""
+
+#: src/pdn.c:811 src/pdn.c:1057
+#, c-format
+msgid "file is truncated"
+msgstr ""
+
+#: src/pdn.c:812
+msgid "file is damaged"
+msgstr ""
+
+#: src/pdn.c:813
+msgid "unsupported file structure"
+msgstr ""
+
+#: src/pdn.c:814 src/pdn_write.c:592
+#, c-format
+msgid "image is too large"
+msgstr ""
+
+#: src/pdn.c:817
+msgid "error"
+msgstr ""
+
+#: src/pdn.c:1054
+#, c-format
+msgid "not a Paint.NET file (no PDN3 signature)"
+msgstr ""
+
+#: src/pdn.c:1068
+#, c-format
+msgid "could not decompress the document"
+msgstr ""
+
+#: src/pdn.c:1072
+#, c-format
+msgid "unknown data format after the header"
+msgstr ""
+
+#: src/pdn.c:1094
+#, c-format
+msgid "the root object is not a Paint.NET document"
+msgstr ""
+
+#: src/pdn.c:1098
+#, c-format
+msgid "invalid image size (%lld x %lld)"
+msgstr ""
+
+#: src/pdn.c:1100
+#, c-format
+msgid "image is too large (%lld x %lld)"
+msgstr ""
+
+#: src/pdn.c:1103
+#, c-format
+msgid "the document has no layer list"
+msgstr ""
+
+#: src/pdn.c:1107
+#, c-format
+msgid "layer array not found"
+msgstr ""
+
+#: src/pdn.c:1109
+#, c-format
+msgid "invalid number of layers (%lld)"
+msgstr ""
+
+#: src/pdn.c:1171 src/pdn.c:1221
+#, c-format
+msgid "layer is too large"
+msgstr ""
+
+#: src/pdn.c:1174
+#, c-format
+msgid "invalid layer stride"
+msgstr ""
+
+#: src/pdn.c:1192
+#, c-format
+msgid "out of memory for the image"
+msgstr ""
+
+#: src/pdn.c:1205
+#, c-format
+msgid "invalid pixel block length"
+msgstr ""
+
+#: src/pdn.c:1213
+#, c-format
+msgid "pixel block is too small for the layer"
+msgstr ""
+
+#: src/pdn.c:1218
+#, c-format
+msgid "deferred pixels in a compressed document"
+msgstr ""
+
+#: src/pdn.c:1223 src/pdn.c:1234 src/pdn.c:1243 src/pdn.c:1272
+#, c-format
+msgid "out of memory for a layer"
+msgstr ""
+
+#: src/pdn.c:1232
+#, c-format
+msgid "pixel block has no data"
+msgstr ""
+
+#: src/pdn.c:1259
+#, c-format
+msgid "layer %d has no pixel data"
+msgstr ""
+
+#: src/pdn_write.c:284 src/pdn_write.c:593 src/pdn_write.c:615
+#, c-format
+msgid "could not write the file"
+msgstr ""
+
+#: src/pdn_write.c:289
+#, c-format
+msgid "image is too large to save as Paint.NET (at most 65535 px per side)"
+msgstr ""
+
+#: src/io-pdn.c:73
+msgid "The Paint.NET file is too large"
+msgstr ""
+
+#: src/io-pdn.c:154 src/io-pdn.c:172 src/io-pdn.c:216
+msgid "Image size is zero after scaling"
+msgstr ""
+
+#: src/io-pdn.c:159
+msgid "The Paint.NET file is empty"
+msgstr ""
+
+#: src/io-pdn.c:183 src/io-pdn.c:243
+msgid "Not enough memory to scale the image"
+msgstr ""
+
+#. TRANSLATORS: %s is a detailed reason, e.g. "file is truncated"
+#: src/io-pdn.c:198 src/io-pdn.c:576
+#, c-format
+msgid "Paint.NET: %s"
+msgstr ""
+
+#: src/io-pdn.c:233
+msgid "Not enough memory to load the image"
+msgstr ""
+
+#: src/io-pdn.c:273
+#, c-format
+msgid "Paint.NET: %s must be a number from 1 to 65536, not \"%s\""
+msgstr ""
+
+#: src/io-pdn.c:302
+#, c-format
+msgid "Paint.NET: compression must be a number from 0 to 9, not \"%s\""
+msgstr ""
+
+#. TRANSLATORS: desktop notification title
+#: src/io-pdn.c:341
+msgid "Paint.NET layers were merged"
+msgstr ""
+
+#. TRANSLATORS: desktop notification text, %d is the number of layers in the original file
+#: src/io-pdn.c:343
+#, c-format
+msgid ""
+"The changes could not be stored as a separate layer (part of the image was "
+"made more transparent), so the image was saved as a single layer. The %d "
+"layers of the original file were merged into one and can no longer be edited "
+"separately."
+msgstr ""
+
+#. TRANSLATORS: desktop notification title
+#: src/io-pdn.c:356
+msgid "Paint.NET: changes saved on a new layer"
+msgstr ""
+
+#. TRANSLATORS: desktop notification text; %d is the number of layers, %s is the layer name
+#: src/io-pdn.c:358
+#, c-format
+msgid ""
+"The %d layers of the file were kept, and the changes were saved as a "
+"separate top layer \"%s\". It can be edited, hidden or deleted in Paint.NET."
+msgstr ""
+
+#. TRANSLATORS: name of the layer that receives the changes made to a multi-layer image
+#: src/io-pdn.c:469 src/io-pdn.c:559
+msgid "Edits"
+msgstr ""
+
+#. TRANSLATORS: desktop notification title
+#: src/io-pdn.c:530
+msgid "Paint.NET layers will be lost when saving"
+msgstr ""
+
+#. TRANSLATORS: desktop notification text; %s is the program name, %d is the number of layers
+#: src/io-pdn.c:532
+#, c-format
+msgid ""
+"%s saves .pdn files as PNG pictures. If you save this file, its %d layers "
+"will be merged into one. To keep the original with its layers, save the "
+"result under a different name, for example with the .png extension."
+msgstr ""
+
+#: src/io-pdn.c:550
+msgid "Paint.NET: unsupported pixel format (8-bit RGB or RGBA is required)"
+msgstr ""
+
+#: src/io-pdn.c:594
+msgid "Paint.NET: could not write data to the file"
+msgstr ""
+
+#: src/io-pdn.c:651 data/paintnet.xml.in:8
+msgid "Paint.NET image"
+msgstr ""
+
+#: src/pdn-thumbnailer.c:117
+#, c-format
+msgid ""
+"Usage:\n"
+"  %s [-s SIZE] [--full] INPUT OUTPUT.png   make a thumbnail of a Paint.NET "
+"file\n"
+"  pdn2png INPUT OUTPUT.png                 convert .pdn to .png at full "
+"size\n"
+"  png2pdn INPUT OUTPUT.pdn                 convert any image to a one-layer ."
+"pdn\n"
+"\n"
+"Options:\n"
+"  -s SIZE       largest side of the thumbnail in pixels (0 = full size)\n"
+"  --full        ignore the thumbnail stored in the file, merge the layers "
+"again\n"
+"  -h, --help    show this help\n"
+"  --version     show the version\n"
+msgstr ""
+
+#. TRANSLATORS: %1$s - program name, %2$s - file, %3$s - reason
+#: src/pdn-thumbnailer.c:140
+#, c-format
+msgid "%s: cannot open %s: %s\n"
+msgstr ""
+
+#: src/pdn-thumbnailer.c:140
+msgid "not a local file"
+msgstr ""
+
+#: src/pdn-thumbnailer.c:172 src/pdn-thumbnailer.c:308
+#, c-format
+msgid "%s: cannot save %s: %s\n"
+msgstr ""
+
+#: src/pdn-thumbnailer.c:223
+#, c-format
+msgid "%s: cannot read %s: %s\n"
+msgstr ""
+
+#. TRANSLATORS: %1$s - program name, %2$s - file name
+#: src/pdn-thumbnailer.c:245
+#, c-format
+msgid "%s: %s is not a Paint.NET file\n"
+msgstr ""
+
+#: src/pdn-thumbnailer.c:309
+msgid "scaling failed"
+msgstr ""
+
+#: install.sh:33
+#, sh-format
+msgid "Unknown option: $arg"
+msgstr ""
+
+#: install.sh:42
+msgid ""
+"  install: a C compiler, make, pkg-config, gettext, gdk-pixbuf-2.0 and zlib "
+"headers"
+msgstr ""
+
+#: install.sh:48
+#, sh-format
+msgid "Not found: $t"
+msgstr ""
+
+#: install.sh:50
+msgid "gdk-pixbuf-2.0 development files not found"
+msgstr ""
+
+#: install.sh:51
+msgid "zlib development files not found"
+msgstr ""
+
+#: install.sh:56
+msgid "1/2  Building (gdk-pixbuf loader and thumbnails)"
+msgstr ""
+
+#: install.sh:59
+msgid "2/2  Installing (administrator rights are required)"
+msgstr ""
+
+#: install.sh:65
+msgid "Done."
+msgstr ""
+
+#: install.sh:67
+msgid ""
+"Restart the file manager (nemo -q, nautilus -q or thunar -q) and any open "
+"image viewers."
+msgstr ""
+
+#: install.sh:70
+msgid ""
+"Wallpaper: the desktop reads the list of image formats only at login, so log "
+"out and log in again (in Cinnamon you can also press Ctrl+Alt+Esc)."
+msgstr ""
+
+#: install.sh:72
+msgid ""
+"Check:  xdg-mime query filetype FILE.pdn   (should print image/x-paintnet)"
+msgstr ""
+
+#: uninstall.sh:23
+msgid "Removed. Restart the file manager."
+msgstr ""

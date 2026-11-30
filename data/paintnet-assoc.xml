@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Zlib -->
+<!--
+Associations: .pdn is on par with PNG/JPG.
+
+The "Open with" lists and default program are selected by MIME type. The .desktop files of
+viewers (Xviewer, Eye of GNOME, gThumb, etc.) list image/png, image/jpeg, etc.,
+but not image/x-paintnet, so double-clicking on .pdn didn't open anything.
+
+Here, .pdn is declared a "child" of image/png. This is the default shared-mime-info mechanism (for example, how SVG -> XML works). GIO searches for applications up the parent chain:
+* Double-clicking opens .pdn in the viewer assigned to PNG;
+* Image viewers are suggested in "Open with".
+
+This doesn't make the file a PNG: programs open it by CONTENTS (gdk-pixbuf).
+Side effect: programs that support PNG but not .pdn are offered.
+The description merges with paintnet.xml (the same type). If you don't need it, don't install this file.
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="image/x-paintnet">
+    <sub-class-of type="image/png"/>
+  </mime-type>
+</mime-info>

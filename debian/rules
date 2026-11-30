@@ -1,0 +1,31 @@
+#!/usr/bin/make -f
+# The gdk-pixbuf loader cache and the MIME database are updated by the dpkg triggers of
+# libgdk-pixbuf-2.0-0 and shared-mime-info, so no maintainer scripts are needed.
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+include /usr/share/dpkg/architecture.mk
+
+MAKE_ARGS = PREFIX=/usr MODDIR=/usr/lib/$(DEB_HOST_MULTIARCH)/gdk-pixbuf-2.0/2.10.0/loaders \
+            NO_POSTINSTALL=1 HARDEN=0
+
+%:
+	dh $@
+
+# dh_auto_* pass the build flags and, when cross-building, CC and PKG_CONFIG for the host
+override_dh_auto_build:
+	dh_auto_build -- $(MAKE_ARGS)
+
+# the C tests only (make check needs Python and an X environment); dh_auto_test semantics:
+# skipped with DEB_BUILD_OPTIONS=nocheck and when cross-building
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+ifeq ($(DEB_BUILD_GNU_TYPE),$(DEB_HOST_GNU_TYPE))
+	$(MAKE) $(MAKE_ARGS) check-c
+endif
+endif
+
+override_dh_auto_install:
+	dh_auto_install -- $(MAKE_ARGS)
+
+override_dh_installchangelogs:
+	dh_installchangelogs CHANGELOG.md

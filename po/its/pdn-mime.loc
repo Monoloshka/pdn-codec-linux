@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<locatingRules>
+  <locatingRule name="pdn-mime" pattern="*.xml.in">
+    <documentRule localName="mime-info" target="pdn-mime.its"/>
+  </locatingRule>
+  <locatingRule name="pdn-mime" pattern="*.xml">
+    <documentRule localName="mime-info" target="pdn-mime.its"/>
+  </locatingRule>
+</locatingRules>

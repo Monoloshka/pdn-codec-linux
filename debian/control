@@ -1,0 +1,35 @@
+Source: pdn-pixbuf
+Section: graphics
+Priority: optional
+Maintainer: Monoloshka <140126129+Monoloshka@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               gettext,
+               libgdk-pixbuf-2.0-dev,
+               pkgconf,
+               zlib1g-dev
+Standards-Version: 4.7.2
+Homepage: https://github.com/Monoloshka/pdn-pixbuf
+Vcs-Browser: https://github.com/Monoloshka/pdn-pixbuf
+Vcs-Git: https://github.com/Monoloshka/pdn-pixbuf.git
+Rules-Requires-Root: no
+
+Package: pdn-pixbuf
+Architecture: any
+Depends: shared-mime-info, ${misc:Depends}, ${shlibs:Depends}
+Description: Paint.NET image (.pdn) support for gdk-pixbuf
+ Lets every program that uses gdk-pixbuf open, save and preview Paint.NET
+ images (.pdn) like PNG or JPEG: image viewers (Xviewer, Eye of GNOME, gThumb,
+ Ristretto), file managers (Nemo, Nautilus, Thunar, Caja) and desktop
+ wallpaper settings (Cinnamon, GNOME, MATE, Xfce).
+ .
+ The package contains:
+  * a gdk-pixbuf loader that reads all layers with the layer opacity,
+    visibility and the 14 Paint.NET blend modes, reports the image size and
+    resolution for file properties, and gives a clear error for damaged files;
+  * a thumbnailer for file managers;
+  * the image/x-paintnet MIME type, so .pdn files open in the default image
+    viewer;
+  * the pdn2png and png2pdn converters.
+ .
+ Rotating or flipping a multi-layer file in a viewer keeps its layers; other
+ edits are saved as a separate top layer.

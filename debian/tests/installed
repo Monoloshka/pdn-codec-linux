@@ -1,0 +1,26 @@
+#!/bin/sh
+# Checks the installed package: the gdk-pixbuf loader is registered, gdk-pixbuf itself decodes .pdn
+# (through gdk-pixbuf-thumbnailer), pdn2png converts, and a damaged file is rejected cleanly.
+set -eu
+DATA="$(pwd)/tests/data"
+OUT="${AUTOPKGTEST_TMP:-$(mktemp -d)}"
+png_ok() { [ "$(head -c 8 "$1" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ]; }
+
+cache=$(find /usr/lib -path '*gdk-pixbuf-2.0/2.10.0/loaders.cache' | head -n 1)
+grep -q 'libpixbufloader-pdn.so' "$cache"
+echo "loader registered in $cache"
+
+gdk-pixbuf-thumbnailer -s 128 "$DATA/Untitled2.pdn" "$OUT/thumb.png"
+png_ok "$OUT/thumb.png"
+echo "gdk-pixbuf decodes .pdn"
+
+pdn2png "$DATA/FlattenBlendTest.pdn" "$OUT/full.png"
+png_ok "$OUT/full.png"
+echo "pdn2png converts"
+
+head -c 2000 "$DATA/Untitled2.pdn" > "$OUT/truncated.pdn"
+if pdn2png "$OUT/truncated.pdn" "$OUT/bad.png" 2>"$OUT/err.txt"; then
+    echo "a truncated file was accepted" >&2; exit 1
+fi
+cat "$OUT/err.txt"
+echo "damaged file rejected"
